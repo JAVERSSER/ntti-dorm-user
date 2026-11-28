@@ -303,12 +303,11 @@ function PayStep({ qr, renewing, onNewQr, onBack, onPaid }: { qr: QrState; renew
         </button>
       </div>
 
-      <div className="text-center">
-        <p className="text-4xl font-bold tracking-tight text-slate-900">{usd(qr.amount)}</p>
-        <p className="mt-1 truncate text-sm text-slate-600">
-          {qr.studentName} · {t.date(qr.monthLabel)}
-        </p>
-      </div>
+      {/* The amount is on the KHQR card itself; the expired screen has no card, so it shows it here. */}
+      <p className="-mt-2 truncate text-center text-sm text-slate-600">
+        {qr.studentName} · {t.date(qr.monthLabel)}
+        {watch.state !== "pending" && <> · <span className="font-semibold text-slate-900">{usd(qr.amount)}</span></>}
+      </p>
 
       {watch.state === "pending" ? (
         <>
@@ -564,9 +563,14 @@ function SaveQr({ url, primary, children }: { url: string; primary?: boolean; ch
 }
 
 /**
- * The KHQR card from PayWay (it has its own frame, so only a border and shadow here). It is sized to the screen (never taller than
- * about 55% of it; svh, so it does not resize while the phone toolbar shows or hides on scroll), so the amount, the QR and the buttons below fit on a phone
- * without scrolling, and it keeps PayWay's card shape whatever the template.
+ * Width of the KHQR card on screen (3:4). On phones narrower than this it
+ * shrinks to fit the card.
+ * Change this one value to make the QR bigger or smaller (16rem = 256px).
+ */
+const QR_WIDTH = "max-w-[16rem]";
+
+/**
+ * The KHQR card drawn by /qr/[tranId], shown at QR_WIDTH.
  */
 function ScanFrame({ url, className }: { url: string; className?: string | false }) {
   const t = useT();
@@ -579,14 +583,14 @@ function ScanFrame({ url, className }: { url: string; className?: string | false
   }, []);
 
   return (
-    <div className={cn("mx-auto w-fit max-w-full rounded-2xl transition-shadow", className)}>
+    <div className={cn("mx-auto w-full rounded-2xl transition-shadow", QR_WIDTH, className)}>
       {state === "loading" && (
-        <div className="flex aspect-[3/4] h-[min(55svh,26rem)] max-w-full items-center justify-center rounded-2xl bg-slate-100">
+        <div className="flex aspect-[3/4] w-full items-center justify-center rounded-2xl bg-slate-100">
           <Spinner label={t("Loading QR")} className="size-6 text-slate-400" />
         </div>
       )}
       {state === "error" && (
-        <div className="flex aspect-[3/4] h-[min(55svh,26rem)] max-w-full flex-col items-center justify-center gap-2 rounded-2xl bg-slate-100 p-4 text-center text-sm text-slate-600">
+        <div className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-2 rounded-2xl bg-slate-100 p-4 text-center text-sm text-slate-600">
           <QrCode className="size-8 text-slate-400" aria-hidden />
           {t("Could not load the QR. Use “Create a new QR” after it expires, or reload the page.")}
         </div>
@@ -599,7 +603,7 @@ function ScanFrame({ url, className }: { url: string; className?: string | false
         onLoad={() => setState("ready")}
         onError={() => setState("error")}
         className={cn(
-          "block h-auto max-h-[min(55svh,26rem)] w-auto max-w-full rounded-2xl border border-slate-200 object-contain shadow-md [-webkit-touch-callout:default]",
+          "block aspect-[3/4] h-auto w-full rounded-2xl object-contain shadow-md ring-1 ring-slate-200 [-webkit-touch-callout:default]",
           state !== "ready" && "hidden",
         )}
       />
