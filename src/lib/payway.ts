@@ -101,12 +101,22 @@ export async function checkTransaction(tranId: string): Promise<TransactionStatu
   const d = res.data;
   if (!d) {
     // "tran_id not found" right after creation, or a temporary error: keep waiting.
+    // Logged, because wrong credentials or a bad signature also end up here.
+    console.warn("[payway] check-transaction without data", { tranId, code: res.status?.code, message: res.status?.message });
     return { state: "pending" };
   }
   const status = String(d.payment_status ?? "").toUpperCase();
-  if (status === "APPROVED" || status === "PRE-AUTH" || d.payment_status_code === 0) {
+  // Only a completed payment counts. PRE-AUTH means the money is not captured yet.
+  if (status === "APPROVED") {
     return { state: "paid", amount: Number(d.payment_amount || d.total_amount || 0), currency: d.payment_currency || "USD", apv: d.apv ?? "" };
   }
-  if (status === "PENDING" || d.payment_status_code === 2) return { state: "pending" };
-  return { state: "failed", reason: status || `code ${d.payment_status_code}` };
+  // Only a definite "no" marks it failed. Anything unexpected keeps waiting (and is
+  // checked again later), so a real payment is never written off by mistake.
+  if (FAILED_STATUSES.has(status)) return { state: "failed", reason: status };
+  if (status !== "PENDING" && status !== "PRE-AUTH") {
+    console.warn("[payway] unexpected payment_status, still waiting", { tranId, status, code: d.payment_status_code });
+  }
+  return { state: "pending" };
 }
+
+const FAILED_STATUSES = new Set(["DECLINED", "CANCELLED", "CANCELED", "REFUNDED", "VOIDED", "EXPIRED"]);

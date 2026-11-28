@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const paid = await syncPendingPayments();
+    const paid = await syncPendingPayments(undefined, { budgetMs: 50_000 });
     return Response.json({ ok: true, paid });
   } catch (error) {
     console.error("[cron sync-payments]", (error as Error).message);

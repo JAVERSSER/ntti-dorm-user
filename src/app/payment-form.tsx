@@ -6,6 +6,7 @@ import { Alert, buttonClass, Card, cn, Spinner } from "@/components/ui";
 import { nextDownloadName, removeReceipt, saveReceipt, useSavedReceipts, type SavedReceipt } from "@/lib/local-saves";
 import type { PaidResult } from "@/lib/payments";
 import { checkPayment, startPayment, type StartState } from "./actions";
+import { useT } from "@/i18n/client";
 
 type Resident = { room: string; name: string; grade: string; institution: string };
 type Props = { rooms: string[]; institutions: string[]; grades: string[]; residents: Resident[]; monthlyFee: number | null; months: { value: string; label: string }[] };
@@ -32,6 +33,7 @@ export function PaymentForm(props: Props) {
 }
 
 function Inner({ rooms, institutions, grades, residents, monthlyFee, months, onReset }: Props & { onReset: () => void }) {
+  const t = useT();
   const [room, setRoom] = useState("");
   const month = months[0]?.value ?? "";
   const [pickedName, setPickedName] = useState("");
@@ -46,20 +48,20 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, onR
 
   if (paid) {
     return (
-      <Card className="space-y-4 text-center">
+      <Card className="space-y-4 text-center" data-no-refresh>
         <CheckCircle2 className="mx-auto size-14 text-emerald-600" aria-hidden />
         <div>
-          <h2 className="text-xl font-bold">Payment received</h2>
+          <h2 className="text-xl font-bold">{t("Payment received")}</h2>
           <p className="mt-1 text-slate-600">
-            Thank you, {paid.studentName}. Your dormitory fee for <strong>{paid.monthLabel}</strong> is paid.
+            {t("Thank you, {name}. Your dormitory fee for {month} is paid.", { name: paid.studentName, month: t.date(paid.monthLabel) })}
           </p>
         </div>
         <p className="rounded-xl bg-slate-50 py-3 text-sm text-slate-600">
-          Reference <span className="ml-1 font-mono text-lg font-bold tracking-wider text-slate-900">{paid.reference}</span>
+          {t("Reference")} <span className="ml-1 font-mono text-lg font-bold tracking-wider text-slate-900">{paid.reference}</span>
         </p>
         <ReceiptSaver receipt={paid} />
         <button type="button" onClick={onReset} className={buttonClass("secondary", "w-full")}>
-          Pay for someone else
+          {t("Pay for someone else")}
         </button>
       </Card>
     );
@@ -103,18 +105,18 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, onR
 
       {/* Kept mounted (hidden) while the QR shows, so "Change details" brings the answers back. */}
       <form onSubmit={onSubmit} noValidate className={cn("space-y-6", qr && "hidden")}>
-        {state.status === "error" && <Alert tone="error">{state.message}</Alert>}
+        {state.status === "error" && <Alert tone="error">{t(state.message)}</Alert>}
 
         <Card className="space-y-4">
-          <StepTitle n={1}>Your details</StepTitle>
-          {noRooms && <Alert tone="warning">No rooms are set up yet. Please contact the dormitory office.</Alert>}
+          <StepTitle n={1}>{t("Your details")}</StepTitle>
+          {noRooms && <Alert tone="warning">{t("No rooms are set up yet. Please contact the dormitory office.")}</Alert>}
 
           <input type="hidden" name="month" value={month} />
-          {errors.month && <Alert tone="error">{errors.month} Please refresh the page.</Alert>}
-          <SelectField id="room" label="Room" options={rooms} placeholder="Choose your room" error={errors.room} value={room} onChange={onRoom} />
+          {errors.month && <Alert tone="error">{t(errors.month)} {t("Please refresh the page.")}</Alert>}
+          <SelectField id="room" label={t("Room")} options={rooms} placeholder={t("Choose your room")} error={errors.room && t(errors.room)} value={room} onChange={onRoom} />
           <div className="space-y-1.5">
             <label htmlFor={roomResidents.length ? "student_pick" : "student_name"} className="block text-sm font-semibold text-slate-800">
-              Student name
+              {t("Student name")}
             </label>
             {roomResidents.length > 0 && (
               <select
@@ -127,39 +129,55 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, onR
                 className={inputClass(errors.student_name)}
               >
                 <option value="" disabled>
-                  Choose your name
+                  {t("Choose your name")}
                 </option>
                 {roomResidents.map((r) => (
                   <option key={r.name} value={r.name}>
                     {r.name}
                   </option>
                 ))}
-                <option value={OTHER}>My name is not in the list</option>
+                <option value={OTHER}>{t("My name is not in the list")}</option>
               </select>
             )}
             {typing && (
-              <input
+              // A one-line box that wraps long names onto new lines and grows; Enter still submits.
+              <textarea
                 id="student_name"
                 name="student_name"
+                rows={1}
                 required
                 minLength={2}
                 maxLength={120}
                 autoComplete="name"
-                placeholder="e.g. Sok Dara"
+                placeholder={t("e.g. Sok Dara")}
                 aria-invalid={Boolean(errors.student_name)}
-                className={inputClass(errors.student_name)}
+                className={cn(inputClass(errors.student_name), "resize-none overflow-hidden py-3 leading-6")}
+                ref={(el) => {
+                  if (el) fitHeight(el);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    e.currentTarget.form?.requestSubmit();
+                  }
+                }}
+                onInput={(e) => {
+                  const el = e.currentTarget;
+                  if (/[\r\n]/.test(el.value)) el.value = el.value.replace(/\s*[\r\n]+\s*/g, " ");
+                  fitHeight(el);
+                }}
               />
             )}
-            {!room && residents.length > 0 && <p className="text-sm text-slate-500">Choose your room first to pick your name.</p>}
-            <FieldError id="student_name" error={errors.student_name} />
+            {!room && residents.length > 0 && <p className="text-sm text-slate-500">{t("Choose your room first to pick your name.")}</p>}
+            <FieldError id="student_name" error={errors.student_name && t(errors.student_name)} />
           </div>
-          <SelectField id="grade" label="Grade" options={grades} placeholder="Choose your grade" error={errors.grade} value={grade} onChange={setGrade} />
+          <SelectField id="grade" label={t("Grade")} options={grades} placeholder={t("Choose your grade")} error={errors.grade && t(errors.grade)} value={grade} onChange={setGrade} />
           <SelectField
             id="institution"
-            label="Student at"
+            label={t("Student at")}
             options={institutions}
-            placeholder="Choose your school"
-            error={errors.institution}
+            placeholder={t("Choose your school")}
+            error={errors.institution && t(errors.institution)}
             value={institution}
             onChange={setInstitution}
           />
@@ -169,24 +187,24 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, onR
         </Card>
 
         <Card className="space-y-4">
-          <StepTitle n={2}>Pay with KHQR</StepTitle>
+          <StepTitle n={2}>{t("Pay with KHQR")}</StepTitle>
           {noFee ? (
-            <Alert tone="warning">The dormitory fee is not set yet. Please contact the dormitory office.</Alert>
+            <Alert tone="warning">{t("The dormitory fee is not set yet. Please contact the dormitory office.")}</Alert>
           ) : (
             <div className="flex items-baseline justify-between rounded-xl bg-slate-50 px-4 py-3">
-              <span className="text-sm text-slate-600">Dormitory fee · {months[0]?.label}</span>
+              <span className="text-sm text-slate-600">{t("Dormitory fee · {month}", { month: t.date(months[0]?.label ?? "") })}</span>
               <span className="text-2xl font-bold text-slate-900">{usd(monthlyFee)}</span>
             </div>
           )}
-          <p className="text-sm text-slate-600">You will get a QR for this exact amount. Pay it with ABA Mobile or any KHQR banking app — your payment is confirmed automatically.</p>
+          <p className="text-sm text-slate-600">{t("You will get a QR for this exact amount. Pay it with ABA Mobile or any KHQR banking app — your payment is confirmed automatically.")}</p>
           <button type="submit" disabled={starting || noRooms || noFee} className={buttonClass("primary", "w-full")}>
             {starting ? (
               <>
-                <Spinner label="Creating QR" /> Creating QR…
+                <Spinner label={t("Creating QR")} /> {t("Creating QR…")}
               </>
             ) : (
               <>
-                <QrCode className="size-5" aria-hidden /> Get payment QR
+                <QrCode className="size-5" aria-hidden /> {t("Get payment QR")}
               </>
             )}
           </button>
@@ -206,7 +224,7 @@ function useSecondsLeft(iso: string) {
   return Math.max(0, Math.floor((Date.parse(iso) - now) / 1000));
 }
 
-type Watch = { state: "pending" } | { state: "expired" } | { state: "failed"; message: string };
+type Watch = { state: "pending" } | { state: "expired" } | { state: "failed"; message: string; title?: string; vars?: Record<string, string> };
 
 /**
  * The one-time QR for this payment. The page asks the server every few seconds
@@ -214,6 +232,7 @@ type Watch = { state: "pending" } | { state: "expired" } | { state: "failed"; me
  * has the payment; once it does, the receipt shows.
  */
 function PayStep({ qr, renewing, onNewQr, onBack, onPaid }: { qr: QrState; renewing: boolean; onNewQr: () => void; onBack: () => void; onPaid: (paid: PaidResult) => void }) {
+  const t = useT();
   const [watch, setWatch] = useState<Watch>({ state: "pending" });
   const secondsLeft = useSecondsLeft(qr.expiresAt);
   const onPaidRef = useRef(onPaid);
@@ -269,17 +288,17 @@ function PayStep({ qr, renewing, onNewQr, onBack, onPaid }: { qr: QrState; renew
   const ss = String(secondsLeft % 60).padStart(2, "0");
 
   return (
-    <Card className="space-y-4">
+    <Card className="space-y-4" data-no-refresh>
       <div className="flex items-start justify-between gap-3">
-        <StepTitle n={2}>Scan to pay</StepTitle>
-        <button type="button" onClick={onBack} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800" aria-label="Change details">
+        <StepTitle n={2}>{t("Scan to pay")}</StepTitle>
+        <button type="button" onClick={onBack} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800" aria-label={t("Change details")}>
           <X className="size-5" aria-hidden />
         </button>
       </div>
 
       <div className="flex items-baseline justify-between rounded-xl bg-slate-50 px-4 py-3">
         <span className="min-w-0 truncate text-sm text-slate-600">
-          {qr.studentName} · {qr.monthLabel}
+          {qr.studentName} · {t.date(qr.monthLabel)}
         </span>
         <span className="text-2xl font-bold text-slate-900">{usd(qr.amount)}</span>
       </div>
@@ -289,30 +308,30 @@ function PayStep({ qr, renewing, onNewQr, onBack, onPaid }: { qr: QrState; renew
           <SaveQr url={qr.qrImageUrl} />
           {qr.deeplink && (
             <a href={qr.deeplink} className={buttonClass("primary", "w-full")}>
-              <Smartphone className="size-5" aria-hidden /> Pay in ABA Mobile
+              <Smartphone className="size-5" aria-hidden /> {t("Pay in ABA Mobile")}
             </a>
           )}
           <p className="flex items-center justify-center gap-2 text-sm font-medium text-slate-600" role="status" aria-live="polite">
-            <Spinner label="Waiting for payment" className="size-4" /> Waiting for your payment…
+            <Spinner label={t("Waiting for payment")} className="size-4" /> {t("Waiting for your payment…")}
             <span className="inline-flex items-center gap-1 font-mono text-slate-500">
               <Clock className="size-4" aria-hidden /> {mm}:{ss}
             </span>
           </p>
-          <p className="text-center text-xs text-slate-500">Keep this page open. It updates by itself as soon as the payment goes through.</p>
+          <p className="text-center text-xs text-slate-500">{t("Keep this page open. It updates by itself as soon as the payment goes through.")}</p>
         </>
       ) : (
         <div className="space-y-3">
-          <Alert tone={watch.state === "expired" ? "warning" : "error"} title={watch.state === "expired" ? "This QR has expired" : "Payment not completed"}>
-            {watch.state === "expired" ? "Nothing was charged. Create a new QR to pay." : watch.message}
+          <Alert tone={watch.state === "expired" ? "warning" : "error"} title={t(watch.state === "expired" ? "This QR has expired" : (watch.title ?? "Payment not completed"))}>
+            {watch.state === "expired" ? t("Nothing was charged. Create a new QR to pay.") : t(watch.message, watch.vars)}
           </Alert>
           <button type="button" onClick={onNewQr} disabled={renewing} className={buttonClass("primary", "w-full")}>
-            {renewing ? <Spinner label="Creating QR" /> : <RotateCcw className="size-5" aria-hidden />} Create a new QR
+            {renewing ? <Spinner label={t("Creating QR")} /> : <RotateCcw className="size-5" aria-hidden />} {t("Create a new QR")}
           </button>
         </div>
       )}
 
       <button type="button" onClick={onBack} className={buttonClass("secondary", "w-full")}>
-        Change details
+        {t("Change details")}
       </button>
     </Card>
   );
@@ -448,31 +467,34 @@ function highlightClass(status: SaveStatus) {
 }
 
 function DownloadButton({ status, onClick, onTouchStart, label }: { status: SaveStatus; onClick: () => void; onTouchStart?: () => void; label: string }) {
+  const t = useT();
   const done = status === "downloading" || status === "photos";
   return (
     <button type="button" onClick={onClick} onTouchStart={onTouchStart} className={buttonClass("secondary", "w-full")}>
       {done ? (
         <>
-          <CheckCircle2 className="size-5 text-emerald-600" aria-hidden /> {status === "photos" ? "Saved" : "Downloading"}
+          <CheckCircle2 className="size-5 text-emerald-600" aria-hidden /> {t(status === "photos" ? "Saved" : "Downloading")}
         </>
       ) : (
         <>
-          <Download className="size-5" aria-hidden /> {status === "tapAgain" ? "Tap again to save" : label}
+          <Download className="size-5" aria-hidden /> {status === "tapAgain" ? t("Tap again to save") : label}
         </>
       )}
     </button>
   );
 }
 
-function DownloadToast({ status, what }: { status: SaveStatus; what: string }) {
+function DownloadToast({ status, what }: { status: SaveStatus; what: "QR" | "receipt" }) {
+  const t = useT();
+  const qr = what === "QR";
   const message =
     status === "photos"
-      ? `${what === "QR" ? "QR" : "Receipt"} image saved.`
+      ? t(qr ? "QR image saved." : "Receipt image saved.")
       : status === "tapAgain"
-        ? `Ready — tap the button again, then choose “Save Image”.`
+        ? t("Ready — tap the button again, then choose “Save Image”.")
         : status === "hint"
-          ? `Press and hold the ${what} image, then tap “Save image” / “Save to Photos”.`
-          : `Saving ${what} image to your phone…`;
+          ? t(qr ? "Press and hold the QR image, then tap “Save image” / “Save to Photos”." : "Press and hold the receipt image, then tap “Save image” / “Save to Photos”.")
+          : t(qr ? "Saving QR image to your phone…" : "Saving receipt image to your phone…");
   return (
     <div
       role="status"
@@ -482,7 +504,7 @@ function DownloadToast({ status, what }: { status: SaveStatus; what: string }) {
         status !== "idle" ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0",
       )}
     >
-      <span className="flex max-w-sm items-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-lg">
+      <span className="flex max-w-sm items-center gap-2 rounded-2xl bg-gray-900 px-4 py-3 text-sm font-semibold text-white shadow-lg">
         <CheckCircle2 className="size-5 shrink-0 text-emerald-400" aria-hidden />
         {status === "idle" ? "" : message}
       </span>
@@ -497,18 +519,67 @@ function DownloadToast({ status, what }: { status: SaveStatus; what: string }) {
  */
 function SaveQr({ url }: { url: string }) {
   const { status, start, warm } = useDownload(url, "dormpay-qr", { prefetch: true });
-  const label = useIosLabel("Save QR to Photos", "Save QR image");
+  const t = useT();
+  const label = useIosLabel(t("Save QR to Photos"), t("Save QR image"));
   return (
     <>
-      {/* eslint-disable-next-line @next/next/no-img-element -- one-time KHQR generated by ABA PayWay */}
-      <img
-        src={url}
-        alt="ABA KHQR code for this payment"
-        className={cn("mx-auto w-full max-w-xs rounded-xl border border-slate-200 transition-shadow [-webkit-touch-callout:default]", highlightClass(status))}
-      />
+      <ScanFrame url={url} className={highlightClass(status)} />
       <DownloadButton status={status} onClick={() => start()} onTouchStart={warm} label={label} />
       <DownloadToast status={status} what="QR" />
     </>
+  );
+}
+
+/**
+ * The KHQR inside a scan frame. It is sized to the screen (never taller than
+ * about 55% of it), so the amount, the QR and the buttons below fit on a phone
+ * without scrolling, and it keeps PayWay's card shape whatever the template.
+ */
+function ScanFrame({ url, className }: { url: string; className?: string | false }) {
+  const t = useT();
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const img = useRef<HTMLImageElement>(null);
+  // A cached image can finish loading before React attaches onLoad.
+  useEffect(() => {
+    const i = img.current;
+    if (i?.complete) setState(i.naturalWidth > 0 ? "ready" : "error");
+  }, []);
+
+  const corner = "pointer-events-none absolute size-7 border-brand-600";
+  return (
+    <div className="space-y-2">
+      <div className={cn("relative mx-auto w-fit max-w-full rounded-2xl p-3 transition-shadow", className)}>
+        <span aria-hidden className={cn(corner, "left-0 top-0 rounded-tl-2xl border-l-4 border-t-4")} />
+        <span aria-hidden className={cn(corner, "right-0 top-0 rounded-tr-2xl border-r-4 border-t-4")} />
+        <span aria-hidden className={cn(corner, "bottom-0 left-0 rounded-bl-2xl border-b-4 border-l-4")} />
+        <span aria-hidden className={cn(corner, "bottom-0 right-0 rounded-br-2xl border-b-4 border-r-4")} />
+
+        {state === "loading" && (
+          <div className="flex aspect-[3/4] h-[min(55dvh,26rem)] max-w-full items-center justify-center rounded-xl bg-slate-100">
+            <Spinner label={t("Loading QR")} className="size-6 text-slate-400" />
+          </div>
+        )}
+        {state === "error" && (
+          <div className="flex aspect-[3/4] h-[min(55dvh,26rem)] max-w-full flex-col items-center justify-center gap-2 rounded-xl bg-slate-100 p-4 text-center text-sm text-slate-600">
+            <QrCode className="size-8 text-slate-400" aria-hidden />
+            {t("Could not load the QR. Use “Create a new QR” after it expires, or reload the page.")}
+          </div>
+        )}
+        {/* eslint-disable-next-line @next/next/no-img-element -- one-time KHQR generated by ABA PayWay */}
+        <img
+          ref={img}
+          src={url}
+          alt={t("ABA KHQR code for this payment")}
+          onLoad={() => setState("ready")}
+          onError={() => setState("error")}
+          className={cn(
+            "block h-auto max-h-[min(55dvh,26rem)] w-auto max-w-full rounded-xl object-contain shadow-sm [-webkit-touch-callout:default]",
+            state !== "ready" && "hidden",
+          )}
+        />
+      </div>
+      <p className="text-center text-xs text-slate-500">{t("Scan with ABA Mobile or any KHQR banking app.")}</p>
+    </div>
   );
 }
 
@@ -519,7 +590,8 @@ function SaveQr({ url }: { url: string }) {
  */
 function ReceiptSaver({ receipt }: { receipt: Omit<SavedReceipt, "savedAt"> }) {
   const { status, start, warm } = useDownload(receipt.receiptUrl, `dormpay-receipt-${receipt.reference}`, { prefetch: true });
-  const label = useIosLabel("Save receipt to Photos", "Save receipt");
+  const t = useT();
+  const label = useIosLabel(t("Save receipt to Photos"), t("Save receipt"));
   const started = useRef(false);
 
   useEffect(() => {
@@ -535,7 +607,7 @@ function ReceiptSaver({ receipt }: { receipt: Omit<SavedReceipt, "savedAt"> }) {
       {/* eslint-disable-next-line @next/next/no-img-element -- generated receipt PNG */}
       <img
         src={receipt.receiptUrl}
-        alt="Your payment receipt"
+        alt={t("Your payment receipt")}
         className={cn("mx-auto w-full max-w-60 rounded-xl border border-slate-200 transition-shadow [-webkit-touch-callout:default]", highlightClass(status))}
       />
       <DownloadButton status={status} onClick={() => start()} onTouchStart={warm} label={label} />
@@ -546,11 +618,12 @@ function ReceiptSaver({ receipt }: { receipt: Omit<SavedReceipt, "savedAt"> }) {
 
 /** Receipts kept in this browser, newest first. Hidden until there is one. */
 function MyReceipts() {
+  const t = useT();
   const receipts = useSavedReceipts();
   if (receipts.length === 0) return null;
   return (
     <Card className="space-y-3">
-      <h2 className="text-lg font-bold">My receipts on this phone</h2>
+      <h2 className="text-lg font-bold">{t("My receipts on this phone")}</h2>
       <ul className="divide-y divide-slate-100">
         {receipts.map((r) => (
           <MyReceiptRow key={r.reference} receipt={r} />
@@ -561,24 +634,25 @@ function MyReceipts() {
 }
 
 function MyReceiptRow({ receipt }: { receipt: SavedReceipt }) {
+  const t = useT();
   const { status, start, warm } = useDownload(receipt.receiptUrl, `dormpay-receipt-${receipt.reference}`);
   return (
     <li className="flex items-center gap-3 py-3">
       <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold text-slate-900">{receipt.monthLabel}</p>
+        <p className="truncate font-semibold text-slate-900">{t.date(receipt.monthLabel)}</p>
         <p className="truncate text-sm text-slate-500">
-          {receipt.studentName} · Room {receipt.room} · <span className="font-mono">{receipt.reference}</span>
+          {receipt.studentName} · {t("Room {room}", { room: receipt.room })} · <span className="font-mono">{receipt.reference}</span>
         </p>
       </div>
-      <button type="button" onClick={() => start()} onTouchStart={warm} className={buttonClass("secondary", "min-h-10 px-3 text-sm")} aria-label={`Save receipt ${receipt.reference}`}>
+      <button type="button" onClick={() => start()} onTouchStart={warm} className={buttonClass("secondary", "min-h-10 px-3 text-sm")} aria-label={t("Save receipt {reference}", { reference: receipt.reference })}>
         {status === "downloading" || status === "photos" ? <CheckCircle2 className="size-4 text-emerald-600" aria-hidden /> : <Download className="size-4" aria-hidden />}{" "}
-        {status === "tapAgain" ? "Tap again" : "Save"}
+        {t(status === "tapAgain" ? "Tap again" : "Save")}
       </button>
       <button
         type="button"
         onClick={() => removeReceipt(receipt.reference)}
         className="rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-        aria-label={`Remove receipt ${receipt.reference} from this phone`}
+        aria-label={t("Remove receipt {reference} from this phone", { reference: receipt.reference })}
       >
         <X className="size-4" aria-hidden />
       </button>
@@ -587,9 +661,15 @@ function MyReceiptRow({ receipt }: { receipt: SavedReceipt }) {
   );
 }
 
+/** Makes a textarea exactly as tall as its text. */
+function fitHeight(el: HTMLTextAreaElement) {
+  el.style.height = "auto";
+  el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+}
+
 function inputClass(error?: string) {
   return cn(
-    "block min-h-12 w-full rounded-xl border bg-white px-4 text-base outline-none transition placeholder:text-slate-400 focus:ring-4",
+    "block min-h-12 w-full rounded-xl border bg-surface px-4 text-base outline-none transition placeholder:text-slate-400 focus:ring-4",
     error ? "border-red-400 focus:ring-red-100" : "border-slate-300 focus:border-brand-500 focus:ring-brand-100",
   );
 }
@@ -606,7 +686,7 @@ function StepTitle({ n, children }: { n: number; children: ReactNode }) {
 function FieldError({ id, error }: { id: string; error?: string | null }) {
   if (!error) return null;
   return (
-    <p id={`${id}-error`} className="text-sm font-medium text-red-700">
+    <p id={`${id}-error`} className="text-sm font-medium text-red-700 dark:text-red-400">
       {error}
     </p>
   );

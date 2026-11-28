@@ -9,7 +9,7 @@ export type PaidResult = { reference: string; studentName: string; room: string;
 export type PaymentProgress =
   | { state: "pending"; expiresAt: string }
   | { state: "expired" }
-  | { state: "failed"; message: string }
+  | { state: "failed"; message: string; title?: string; vars?: Record<string, string> }
   | ({ state: "paid" } & PaidResult);
 
 type TxRow = {
@@ -42,35 +42,41 @@ async function paidResult(tx: TxRow, submissionId: string): Promise<PaymentProgr
 }
 
 /**
- * Check a PayWay transaction and, once PayWay says it is paid for the right
- * amount, record it as an approved payment submission. Safe to call many times
- * and at the same time (the page polls it, the PayWay callback calls it too).
+ * Check a PayWay transaction and, once PayWay says it is paid, record it as a
+ * payment submission. Safe to call many times and at the same time (the page
+ * polls it, the PayWay callback and the daily job call it too).
+ *
+ * The right amount → "approved". A different amount → "pending" (waiting review),
+ * so the money PayWay received is never lost and the office decides.
+ * Pass recheckFailed to ask PayWay again about a QR already marked failed.
  */
-export async function syncPayment(tranId: string): Promise<PaymentProgress | null> {
+export async function syncPayment(tranId: string, opts: { recheckFailed?: boolean } = {}): Promise<PaymentProgress | null> {
   const supabase = db();
   const { data: tx, error } = await supabase.from("payway_transactions").select("*").eq("tran_id", tranId).maybeSingle<TxRow>();
   if (error) throw error;
   if (!tx) return null;
 
-  if (tx.status === "paid" && tx.submission_id) return paidResult(tx, tx.submission_id);
-  if (tx.status === "failed") return { state: "failed", message: "This payment was not completed. Please create a new QR." };
+  if (tx.status === "paid" && tx.submission_id) return paidOrReview(tx, tx.submission_id);
+  if (tx.status === "failed" && !opts.recheckFailed) return { state: "failed", message: NOT_COMPLETED };
 
   const status = await checkTransaction(tranId);
 
   if (status.state === "pending") {
+    if (tx.status === "failed") return { state: "failed", message: NOT_COMPLETED };
     // A little grace after expiry: a payment made in the last seconds may still be confirming.
     return Date.parse(tx.expires_at) + 60_000 < Date.now() ? { state: "expired" } : { state: "pending", expiresAt: tx.expires_at };
   }
   if (status.state === "failed") {
     await supabase.from("payway_transactions").update({ status: "failed" }).eq("tran_id", tranId).eq("status", "pending");
-    return { state: "failed", message: "This payment was not completed. Please create a new QR." };
+    return { state: "failed", message: NOT_COMPLETED };
   }
 
   const expected = Number(tx.amount);
-  if (status.currency.toUpperCase() !== tx.currency.toUpperCase() || Math.abs(status.amount - expected) > 0.001) {
-    console.error("[payway] amount mismatch", { tranId, expected, got: status.amount, currency: status.currency });
-    await supabase.from("payway_transactions").update({ status: "failed" }).eq("tran_id", tranId).eq("status", "pending");
-    return { state: "failed", message: "The amount paid does not match the fee. Please contact the dormitory office." };
+  const currency = status.currency.toUpperCase();
+  const matches = currency === tx.currency.toUpperCase() && Math.abs(status.amount - expected) <= 0.001;
+  const apv = status.apv ? ` · APV ${status.apv}` : "";
+  if (!matches) {
+    console.error("[payway] amount mismatch: saved for office review", { tranId, expected, got: status.amount, currency });
   }
 
   const now = new Date().toISOString();
@@ -83,11 +89,14 @@ export async function syncPayment(tranId: string): Promise<PaymentProgress | nul
       institution: tx.institution,
       for_month: tx.for_month,
       slip_path: null,
-      status: "approved",
-      reviewed_at: now,
-      admin_note: `Paid with ABA PayWay KHQR · ${expected.toFixed(2)} ${tx.currency}${status.apv ? ` · APV ${status.apv}` : ""}`,
-      amount: expected,
-      currency: tx.currency,
+      status: matches ? "approved" : "pending",
+      reviewed_at: matches ? now : null,
+      admin_note: matches
+        ? `Paid with ABA PayWay KHQR · ${expected.toFixed(2)} ${tx.currency}${apv}`
+        : `CHECK AMOUNT: PayWay received ${status.amount.toFixed(2)} ${currency}, the fee was ${expected.toFixed(2)} ${tx.currency}${apv}. Approve, or refund and reject.`,
+      // What was really received (a currency the table does not know is noted above, the fee's currency kept here).
+      amount: matches ? expected : status.amount,
+      currency: currency === "USD" || currency === "KHR" ? currency : tx.currency,
       payway_tran_id: tranId,
       payway_apv: status.apv || null,
       paid_at: now,
@@ -105,11 +114,28 @@ export async function syncPayment(tranId: string): Promise<PaymentProgress | nul
   }
 
   await supabase.from("payway_transactions").update({ status: "paid", submission_id: submissionId }).eq("tran_id", tranId);
-  return paidResult(tx, submissionId!);
+  return paidOrReview(tx, submissionId!);
+}
+
+const NOT_COMPLETED = "This payment was not completed. Please create a new QR.";
+
+/** "paid" for an approved payment; for one waiting review (wrong amount), tell the student the office will check it. */
+async function paidOrReview(tx: TxRow, submissionId: string): Promise<PaymentProgress> {
+  const { data, error } = await db().from("payment_submissions").select("reference, status").eq("id", submissionId).single();
+  if (error || !data) throw error ?? new Error("submission not found");
+  if (data.status === "pending") {
+    return {
+      state: "failed",
+      title: "Payment received: waiting for the office",
+      message: "We received your payment, but the amount is different from the monthly fee. The dormitory office will check it. Your reference is {reference}.",
+      vars: { reference: data.reference as string },
+    };
+  }
+  return paidResult(tx, submissionId);
 }
 
 /** Escape a value for an exact, case-insensitive ILIKE match. */
-function ilikeExact(value: string): string {
+export function ilikeExact(value: string): string {
   return value.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
 
@@ -154,6 +180,8 @@ export async function rosterName(room: string, typed: string): Promise<string> {
 
 /** How far back unconfirmed QRs are re-checked with PayWay (the admin cleanup deletes them after 7 days). */
 const RECHECK_DAYS = 3;
+/** QRs checked with PayWay at the same time. */
+const SYNC_BATCH = 5;
 
 /**
  * Re-check QRs that are still "pending" in our database. A student may pay and
@@ -162,25 +190,53 @@ const RECHECK_DAYS = 3;
  * month to check only theirs; without it, every recent pending QR is checked.
  * Returns how many were found paid.
  */
-export async function syncPendingPayments(only?: StudentMonth): Promise<number> {
+export async function syncPendingPayments(only?: StudentMonth, opts: { budgetMs?: number } = {}): Promise<number> {
   const since = new Date(Date.now() - RECHECK_DAYS * 24 * 60 * 60 * 1000).toISOString();
-  let query = db().from("payway_transactions").select("tran_id, student_name").eq("status", "pending").gte("created_at", since);
+  // Failed ones too: only a definite "no" from PayWay marks a QR failed, but ask again to be sure.
+  let query = db().from("payway_transactions").select("tran_id, student_name").in("status", ["pending", "failed"]).gte("created_at", since);
   if (only) {
     query = query.eq("for_month", only.forMonth).ilike("room", ilikeExact(only.room));
   }
-  const { data: rows, error } = await query.order("created_at", { ascending: true }).limit(500);
+  // One student has only a few real QRs: their newest 10 are enough.
+  const { data: rows, error } = await query.order("created_at", { ascending: !only }).limit(only ? 50 : 500);
   if (error) throw error;
   const key = only && nameKey(only.studentName);
-  const data = key ? rows.filter((r) => nameKey(r.student_name as string) === key) : rows;
+  const data = key ? rows.filter((r) => nameKey(r.student_name as string) === key).slice(0, 10) : rows;
 
+  // A few at a time, and stop before the time budget runs out (the next run continues).
+  const deadline = Date.now() + (opts.budgetMs ?? 45_000);
   let paid = 0;
-  for (const row of data) {
-    try {
-      const res = await syncPayment(row.tran_id as string);
-      if (res?.state === "paid") paid++;
-    } catch (e) {
-      console.error("[sync pending]", row.tran_id, (e as Error).message); // try again next time
-    }
+  for (let i = 0; i < data.length && Date.now() < deadline; i += SYNC_BATCH) {
+    const results = await Promise.allSettled(data.slice(i, i + SYNC_BATCH).map((row) => syncPayment(row.tran_id as string, { recheckFailed: true })));
+    results.forEach((r, j) => {
+      if (r.status === "fulfilled" && r.value?.state === "paid") paid++;
+      if (r.status === "rejected") console.error("[sync pending]", data[i + j].tran_id, (r.reason as Error).message); // try again next time
+    });
   }
   return paid;
+}
+
+export type OpenQr = { tranId: string; deeplink: string | null; expiresAt: string };
+
+/**
+ * A QR this student already made for this month that can still be paid (2+ minutes
+ * left), for the same details and amount. Shown again instead of making a new one,
+ * so pressing the button many times never fills the database or uses up PayWay.
+ */
+export async function findOpenQr(q: StudentMonth & { grade: string; institution: string; amount: number }): Promise<OpenQr | null> {
+  const { data, error } = await db()
+    .from("payway_transactions")
+    .select("tran_id, student_name, grade, institution, amount, deeplink, expires_at")
+    .eq("status", "pending")
+    .eq("for_month", q.forMonth)
+    .ilike("room", ilikeExact(q.room))
+    .gt("expires_at", new Date(Date.now() + 2 * 60_000).toISOString())
+    .order("expires_at", { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  const key = nameKey(q.studentName);
+  const hit = data.find(
+    (r) => nameKey(r.student_name as string) === key && r.grade === q.grade && r.institution === q.institution && Math.abs(Number(r.amount) - q.amount) < 0.001,
+  );
+  return hit ? { tranId: hit.tran_id as string, deeplink: (hit.deeplink as string | null) ?? null, expiresAt: hit.expires_at as string } : null;
 }

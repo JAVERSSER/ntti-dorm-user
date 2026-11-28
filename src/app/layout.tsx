@@ -1,6 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Kantumruy_Pro } from "next/font/google";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { BackgroundRefresh } from "@/components/background-refresh";
+import { THEME_SCRIPT } from "@/i18n/core";
+import { I18nProvider } from "@/i18n/client";
+import { getLang, getTheme } from "@/i18n/server";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -21,15 +25,23 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const [lang, theme] = await Promise.all([getLang(), getTheme()]);
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${khmer.variable} h-full`}>
+    // The theme script adds class="dark" before the page is drawn, so React must not complain about it.
+    <html lang={lang} data-theme={theme} className={`${geistSans.variable} ${geistMono.variable} ${khmer.variable} h-full`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col font-sans">
-        <SiteHeader />
-        <main id="main" className="mx-auto w-full max-w-2xl flex-1 px-4 py-6 sm:py-10">
-          {children}
-        </main>
-        <SiteFooter />
+        <I18nProvider lang={lang} theme={theme}>
+          <BackgroundRefresh />
+          <SiteHeader />
+          <main id="main" className="mx-auto w-full max-w-2xl flex-1 px-4 py-6 sm:py-10">
+            {children}
+          </main>
+          <SiteFooter />
+        </I18nProvider>
       </body>
     </html>
   );

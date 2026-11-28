@@ -99,7 +99,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ refe
           </div>
 
           <div style={{ marginTop: "auto", fontSize: 22, color: "#94a3b8", textAlign: "center", display: "flex", justifyContent: "center" }}>
-            {data.paid_at ? "Paid with ABA KHQR · confirmed by ABA PayWay." : confirmed ? "Approved by the dormitory office." : "Waiting for the dormitory office to check your payment."}
+            {!confirmed ? "Waiting for the dormitory office to check your payment." : data.paid_at ? "Paid with ABA KHQR · confirmed by ABA PayWay." : "Approved by the dormitory office."}
           </div>
         </div>
       </div>

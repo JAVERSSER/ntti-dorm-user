@@ -8,7 +8,7 @@ export function cn(...classes: Array<string | false | null | undefined>): string
 export const buttonStyles = {
   base: "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold transition focus-visible:outline-none focus-visible:ring-4 disabled:cursor-not-allowed disabled:opacity-60",
   primary: "bg-brand-600 text-white shadow-sm hover:bg-brand-700 focus-visible:ring-brand-200",
-  secondary: "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 focus-visible:ring-slate-200",
+  secondary: "border border-slate-300 bg-surface text-slate-800 hover:bg-slate-50 focus-visible:ring-slate-200",
 };
 
 export function buttonClass(variant: keyof Omit<typeof buttonStyles, "base"> = "primary", extra?: string) {
@@ -17,7 +17,7 @@ export function buttonClass(variant: keyof Omit<typeof buttonStyles, "base"> = "
 
 export function Card({ className, children, ...rest }: ComponentProps<"section">) {
   return (
-    <section className={cn("rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6", className)} {...rest}>
+    <section className={cn("rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm sm:p-6", className)} {...rest}>
       {children}
     </section>
   );
@@ -43,11 +43,11 @@ export function Alert({ tone = "info", title, children }: { tone?: keyof typeof 
   );
 }
 
-export function Spinner({ className, label = "Loading" }: { className?: string; label?: string }) {
+export function Spinner({ className, label }: { className?: string; label?: string }) {
   return (
     <span role="status" className="inline-flex items-center">
       <Loader2 className={cn("size-5 animate-spin", className)} aria-hidden />
-      <span className="sr-only">{label}</span>
+      <span className="sr-only">{label ?? "…"}</span>
     </span>
   );
 }

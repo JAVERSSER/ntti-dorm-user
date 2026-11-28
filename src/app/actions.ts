@@ -5,7 +5,11 @@ import { env } from "@/lib/env";
 import { payableMonths } from "@/lib/options";
 import { getGrades, getMonthlyFee } from "@/lib/form-data";
 import { createKhqr, newTranId } from "@/lib/payway";
-import { findPaidForMonth, rosterName, syncPayment, syncPendingPayments, type PaymentProgress } from "@/lib/payments";
+import { getT } from "@/i18n/server";
+import { findOpenQr, findPaidForMonth, ilikeExact, nameKey, rosterName, syncPayment, syncPendingPayments, type PaymentProgress } from "@/lib/payments";
+import { burst, clientIp, qrQuota } from "@/lib/rate-limit";
+
+const TOO_MANY = "Too many payment QRs were made. Please wait a few minutes and try again.";
 
 type Field = "room" | "month" | "student_name" | "grade" | "institution";
 
@@ -46,6 +50,10 @@ export async function startPayment(_prev: StartState, formData: FormData): Promi
   if (!institution) fields.institution = "Please choose where you study.";
   if (Object.keys(fields).length) return { status: "error", message: "Please check the highlighted fields.", fields };
 
+  // Quick limit before any database or PayWay work.
+  const ip = await clientIp();
+  if (!burst(`start:${ip}`, 10, 60_000)) return { status: "error", message: TOO_MANY };
+
   const supabase = db();
   const [roomRow, instRow, fee] = await Promise.all([
     supabase.from("rooms").select("name").eq("is_active", true).eq("name", room).maybeSingle(),
@@ -81,9 +89,22 @@ export async function startPayment(_prev: StartState, formData: FormData): Promi
     if (already) {
       return {
         status: "error",
-        message: `${studentName} has already paid for ${monthLabel} (reference ${already.reference}). You do not need to pay again. Contact the dormitory office if this is wrong.`,
+        message: (await getT())(
+          "{name} has already paid for {month} (reference {reference}). You do not need to pay again. Contact the dormitory office if this is wrong.",
+          { name: studentName, month: (await getT()).date(monthLabel), reference: already.reference },
+        ),
       };
     }
+
+    // A QR of theirs that can still be paid: show it again instead of making another.
+    const open = await findOpenQr({ ...who, grade, institution, amount: fee });
+    if (open) {
+      return { status: "qr", tranId: open.tranId, amount: fee, monthLabel, studentName, qrImageUrl: `/qr/${open.tranId}`, deeplink: open.deeplink, expiresAt: open.expiresAt };
+    }
+
+    const key = nameKey(studentName);
+    const quota = await qrQuota(ip, { forMonth: who.forMonth, roomPattern: ilikeExact(room), nameMatches: (n) => nameKey(n) === key });
+    if (!quota.ok) return { status: "error", message: quota.message };
   } catch (error) {
     console.error("[start] already paid check", (error as Error).message);
     return { status: "error", message: "Server error. Please try again in a moment." };
@@ -114,6 +135,7 @@ export async function startPayment(_prev: StartState, formData: FormData): Promi
     qr_image: qr.qrImage,
     deeplink: qr.deeplink,
     expires_at: expiresAt,
+    client_ip: ip === "unknown" ? null : ip,
   });
   if (error) {
     console.error("[start] insert", error);
@@ -126,6 +148,8 @@ export async function startPayment(_prev: StartState, formData: FormData): Promi
 /** Polled by the page while the QR is shown. */
 export async function checkPayment(tranId: string): Promise<PaymentProgress> {
   if (typeof tranId !== "string" || !/^[A-Z0-9]{1,20}$/.test(tranId)) return { state: "failed", message: "Unknown payment." };
+  // The page polls every few seconds; far more than that is not a real visitor. Ask them to wait.
+  if (!burst(`check:${await clientIp()}`, 40, 60_000)) return { state: "pending", expiresAt: new Date(Date.now() + 60_000).toISOString() };
   try {
     return (await syncPayment(tranId)) ?? { state: "failed", message: "Unknown payment." };
   } catch (error) {

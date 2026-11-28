@@ -30,8 +30,19 @@ export const env = {
   get paywayApiKey() {
     return required("PAYWAY_API_KEY");
   },
+  /**
+   * PayWay host. In production it must be set, and it may not be the sandbox
+   * (sandbox payments are not real money) unless PAYWAY_ALLOW_SANDBOX=true,
+   * e.g. for a test deployment.
+   */
   get paywayBaseUrl() {
-    return (optional("PAYWAY_BASE_URL") ?? "https://checkout-sandbox.payway.com.kh").replace(/\/+$/, "");
+    const production = process.env.NODE_ENV === "production";
+    const url = (production ? required("PAYWAY_BASE_URL") : (optional("PAYWAY_BASE_URL") ?? "https://checkout-sandbox.payway.com.kh")).replace(/\/+$/, "");
+    if (production && /sandbox/i.test(url) && optional("PAYWAY_ALLOW_SANDBOX") !== "true") {
+      throw new Error("PAYWAY_BASE_URL points at the PayWay sandbox in production. Set the production host, or PAYWAY_ALLOW_SANDBOX=true for a test deployment.");
+    }
+    if (!url.startsWith("https://")) throw new Error("PAYWAY_BASE_URL must start with https://");
+    return url;
   },
   get paywayQrTemplate() {
     return optional("PAYWAY_QR_TEMPLATE") ?? "template3_color";
