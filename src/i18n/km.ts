@@ -52,8 +52,8 @@ export const km: Record<string, string> = {
   "Change details": "កែព័ត៌មាន",
   "Pay in ABA Mobile": "បង់ក្នុង ABA Mobile",
   "Waiting for payment": "កំពុងរង់ចាំការបង់ប្រាក់",
-  "Waiting for your payment…": "កំពុងរង់ចាំការបង់ប្រាក់របស់អ្នក…",
-  "Keep this page open. It updates by itself as soon as the payment goes through.": "សូមបើកទំព័រនេះទុក។ វានឹងធ្វើបច្ចុប្បន្នភាពដោយខ្លួនឯង ភ្លាមៗពេលការបង់ប្រាក់បានជោគជ័យ។",
+  "Expires in {time}": "ផុតកំណត់ក្នុង {time}",
+  "Scan with any KHQR banking app · this page updates by itself.": "ស្កេនដោយកម្មវិធីធនាគារណាមួយដែលគាំទ្រ KHQR · ទំព័រនេះនឹងធ្វើបច្ចុប្បន្នភាពដោយខ្លួនឯង។",
   "This QR has expired": "QR នេះផុតកំណត់ហើយ",
   "Payment not completed": "ការបង់ប្រាក់មិនទាន់បានបញ្ចប់",
   "Nothing was charged. Create a new QR to pay.": "មិនបានកាត់ប្រាក់ទេ។ សូមបង្កើត QR ថ្មីដើម្បីបង់។",
@@ -61,7 +61,6 @@ export const km: Record<string, string> = {
   "Loading QR": "កំពុងផ្ទុក QR",
   "Could not load the QR. Use “Create a new QR” after it expires, or reload the page.": "មិនអាចផ្ទុក QR បានទេ។ ប្រើ “បង្កើត QR ថ្មី” បន្ទាប់ពីវាផុតកំណត់ ឬផ្ទុកទំព័រឡើងវិញ។",
   "ABA KHQR code for this payment": "កូដ ABA KHQR សម្រាប់ការបង់ប្រាក់នេះ",
-  "Scan with ABA Mobile or any KHQR banking app.": "ស្កេនដោយ ABA Mobile ឬកម្មវិធីធនាគារណាមួយដែលគាំទ្រ KHQR។",
 
   // Done
   "Payment received": "បានទទួលការបង់ប្រាក់",

@@ -291,9 +291,11 @@ function PayStep({ qr, renewing, onNewQr, onBack, onPaid }: { qr: QrState; renew
 
   const mm = Math.floor(secondsLeft / 60);
   const ss = String(secondsLeft % 60).padStart(2, "0");
+  const lastMinute = secondsLeft < 60;
+  const phone = useIsPhone();
 
   return (
-    <Card className="space-y-4" data-no-refresh>
+    <Card className="space-y-5" data-no-refresh>
       <div className="flex items-start justify-between gap-3">
         <StepTitle n={2}>{t("Scan to pay")}</StepTitle>
         <button type="button" onClick={onBack} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800" aria-label={t("Change details")}>
@@ -301,28 +303,36 @@ function PayStep({ qr, renewing, onNewQr, onBack, onPaid }: { qr: QrState; renew
         </button>
       </div>
 
-      <div className="flex items-baseline justify-between rounded-xl bg-slate-50 px-4 py-3">
-        <span className="min-w-0 truncate text-sm text-slate-600">
+      <div className="text-center">
+        <p className="text-4xl font-bold tracking-tight text-slate-900">{usd(qr.amount)}</p>
+        <p className="mt-1 truncate text-sm text-slate-600">
           {qr.studentName} · {t.date(qr.monthLabel)}
-        </span>
-        <span className="text-2xl font-bold text-slate-900">{usd(qr.amount)}</span>
+        </p>
       </div>
 
       {watch.state === "pending" ? (
         <>
-          <SaveQr url={qr.qrImageUrl} />
-          {qr.deeplink && (
-            <a href={qr.deeplink} className={buttonClass("primary", "w-full")}>
-              <Smartphone className="size-5" aria-hidden /> {t("Pay in ABA Mobile")}
-            </a>
-          )}
-          <p className="flex items-center justify-center gap-2 text-sm font-medium text-slate-600" role="status" aria-live="polite">
-            <Spinner label={t("Waiting for payment")} className="size-4" /> {t("Waiting for your payment…")}
-            <span className="inline-flex items-center gap-1 font-mono text-slate-500">
-              <Clock className="size-4" aria-hidden /> {mm}:{ss}
-            </span>
+          <SaveQr url={qr.qrImageUrl} primary={!(phone && qr.deeplink)}>
+            <p className="flex justify-center" role="timer" aria-live="off">
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium transition-colors",
+                  lastMinute ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700",
+                )}
+              >
+                <Clock className="size-4" aria-hidden /> {t("Expires in {time}", { time: `${mm}:${ss}` })}
+              </span>
+            </p>
+            {phone && qr.deeplink && (
+              <a href={qr.deeplink} className={buttonClass("primary", "w-full")}>
+                <Smartphone className="size-5" aria-hidden /> {t("Pay in ABA Mobile")}
+              </a>
+            )}
+          </SaveQr>
+          <p className="flex items-center justify-center gap-2 text-center text-sm text-slate-500" role="status" aria-live="polite">
+            <Spinner label={t("Waiting for payment")} className="size-4 shrink-0" />
+            {t("Scan with any KHQR banking app · this page updates by itself.")}
           </p>
-          <p className="text-center text-xs text-slate-500">{t("Keep this page open. It updates by itself as soon as the payment goes through.")}</p>
         </>
       ) : (
         <div className="space-y-3">
@@ -335,10 +345,25 @@ function PayStep({ qr, renewing, onNewQr, onBack, onPaid }: { qr: QrState; renew
         </div>
       )}
 
-      <button type="button" onClick={onBack} className={buttonClass("secondary", "w-full")}>
-        {t("Change details")}
-      </button>
+      <p className="text-center">
+        <button type="button" onClick={onBack} className="rounded-lg px-2 py-1 text-sm font-medium text-slate-600 underline-offset-4 hover:text-slate-900 hover:underline">
+          {t("Change details")}
+        </button>
+      </p>
     </Card>
+  );
+}
+
+/**
+ * A touch-screen phone or tablet, where the "Pay in ABA Mobile" link can open
+ * the app. The server render assumes a phone (most students), so phones never
+ * see the button pop in; computers drop it right after loading.
+ */
+function useIsPhone() {
+  return useSyncExternalStore(
+    () => () => {},
+    () => matchMedia("(pointer: coarse)").matches,
+    () => true,
   );
 }
 
@@ -471,14 +496,14 @@ function highlightClass(status: SaveStatus) {
   return status === "hint" && "animate-pulse ring-4 ring-brand-500 ring-offset-2";
 }
 
-function DownloadButton({ status, onClick, onTouchStart, label }: { status: SaveStatus; onClick: () => void; onTouchStart?: () => void; label: string }) {
+function DownloadButton({ status, onClick, onTouchStart, label, primary }: { status: SaveStatus; onClick: () => void; onTouchStart?: () => void; label: string; primary?: boolean }) {
   const t = useT();
   const done = status === "downloading" || status === "photos";
   return (
-    <button type="button" onClick={onClick} onTouchStart={onTouchStart} className={buttonClass("secondary", "w-full")}>
+    <button type="button" onClick={onClick} onTouchStart={onTouchStart} className={buttonClass(primary ? "primary" : "secondary", "w-full")}>
       {done ? (
         <>
-          <CheckCircle2 className="size-5 text-emerald-600" aria-hidden /> {t(status === "photos" ? "Saved" : "Downloading")}
+          <CheckCircle2 className={cn("size-5", primary ? "text-white" : "text-emerald-600")} aria-hidden /> {t(status === "photos" ? "Saved" : "Downloading")}
         </>
       ) : (
         <>
@@ -520,23 +545,26 @@ function DownloadToast({ status, what }: { status: SaveStatus; what: "QR" | "rec
 /**
  * This payment's QR plus a "Save QR image" button (see useDownload: Photos on
  * iPhone, Download / Gallery on Android), for paying from a banking app on the
- * same phone by choosing the image from the gallery.
+ * same phone by choosing the image from the gallery. `children` (the timer and
+ * the app link) go between the QR and the button; `primary` makes the button
+ * the main one when there is no app link.
  */
-function SaveQr({ url }: { url: string }) {
+function SaveQr({ url, primary, children }: { url: string; primary?: boolean; children?: ReactNode }) {
   const { status, start, warm } = useDownload(url, "dormpay-qr", { prefetch: true });
   const t = useT();
   const label = useIosLabel(t("Save QR to Photos"), t("Save QR image"));
   return (
     <>
       <ScanFrame url={url} className={highlightClass(status)} />
-      <DownloadButton status={status} onClick={() => start()} onTouchStart={warm} label={label} />
+      {children}
+      <DownloadButton status={status} onClick={() => start()} onTouchStart={warm} label={label} primary={primary} />
       <DownloadToast status={status} what="QR" />
     </>
   );
 }
 
 /**
- * The KHQR inside a scan frame. It is sized to the screen (never taller than
+ * The KHQR card from PayWay (it has its own frame, so only a border and shadow here). It is sized to the screen (never taller than
  * about 55% of it; svh, so it does not resize while the phone toolbar shows or hides on scroll), so the amount, the QR and the buttons below fit on a phone
  * without scrolling, and it keeps PayWay's card shape whatever the template.
  */
@@ -550,40 +578,31 @@ function ScanFrame({ url, className }: { url: string; className?: string | false
     if (i?.complete) setState(i.naturalWidth > 0 ? "ready" : "error");
   }, []);
 
-  const corner = "pointer-events-none absolute size-7 border-brand-600";
   return (
-    <div className="space-y-2">
-      <div className={cn("relative mx-auto w-fit max-w-full rounded-2xl p-3 transition-shadow", className)}>
-        <span aria-hidden className={cn(corner, "left-0 top-0 rounded-tl-2xl border-l-4 border-t-4")} />
-        <span aria-hidden className={cn(corner, "right-0 top-0 rounded-tr-2xl border-r-4 border-t-4")} />
-        <span aria-hidden className={cn(corner, "bottom-0 left-0 rounded-bl-2xl border-b-4 border-l-4")} />
-        <span aria-hidden className={cn(corner, "bottom-0 right-0 rounded-br-2xl border-b-4 border-r-4")} />
-
-        {state === "loading" && (
-          <div className="flex aspect-[3/4] h-[min(55svh,26rem)] max-w-full items-center justify-center rounded-xl bg-slate-100">
-            <Spinner label={t("Loading QR")} className="size-6 text-slate-400" />
-          </div>
+    <div className={cn("mx-auto w-fit max-w-full rounded-2xl transition-shadow", className)}>
+      {state === "loading" && (
+        <div className="flex aspect-[3/4] h-[min(55svh,26rem)] max-w-full items-center justify-center rounded-2xl bg-slate-100">
+          <Spinner label={t("Loading QR")} className="size-6 text-slate-400" />
+        </div>
+      )}
+      {state === "error" && (
+        <div className="flex aspect-[3/4] h-[min(55svh,26rem)] max-w-full flex-col items-center justify-center gap-2 rounded-2xl bg-slate-100 p-4 text-center text-sm text-slate-600">
+          <QrCode className="size-8 text-slate-400" aria-hidden />
+          {t("Could not load the QR. Use “Create a new QR” after it expires, or reload the page.")}
+        </div>
+      )}
+      {/* eslint-disable-next-line @next/next/no-img-element -- one-time KHQR generated by ABA PayWay */}
+      <img
+        ref={img}
+        src={url}
+        alt={t("ABA KHQR code for this payment")}
+        onLoad={() => setState("ready")}
+        onError={() => setState("error")}
+        className={cn(
+          "block h-auto max-h-[min(55svh,26rem)] w-auto max-w-full rounded-2xl border border-slate-200 object-contain shadow-md [-webkit-touch-callout:default]",
+          state !== "ready" && "hidden",
         )}
-        {state === "error" && (
-          <div className="flex aspect-[3/4] h-[min(55svh,26rem)] max-w-full flex-col items-center justify-center gap-2 rounded-xl bg-slate-100 p-4 text-center text-sm text-slate-600">
-            <QrCode className="size-8 text-slate-400" aria-hidden />
-            {t("Could not load the QR. Use “Create a new QR” after it expires, or reload the page.")}
-          </div>
-        )}
-        {/* eslint-disable-next-line @next/next/no-img-element -- one-time KHQR generated by ABA PayWay */}
-        <img
-          ref={img}
-          src={url}
-          alt={t("ABA KHQR code for this payment")}
-          onLoad={() => setState("ready")}
-          onError={() => setState("error")}
-          className={cn(
-            "block h-auto max-h-[min(55svh,26rem)] w-auto max-w-full rounded-xl object-contain shadow-sm [-webkit-touch-callout:default]",
-            state !== "ready" && "hidden",
-          )}
-        />
-      </div>
-      <p className="text-center text-xs text-slate-500">{t("Scan with ABA Mobile or any KHQR banking app.")}</p>
+      />
     </div>
   );
 }
