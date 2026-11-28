@@ -8,7 +8,7 @@ export function SiteHeader() {
     <header className="border-b border-slate-200 bg-surface/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-2xl items-center justify-between gap-2 px-4">
         <Link href="/" className="flex items-center gap-2 font-bold text-slate-900">
-          <Image src="/logo.png" alt="" width={36} height={36} className="rounded-full" priority />
+          <Image src="/logo.png" alt="" unoptimized width={36} height={36} className="rounded-full" priority />
           <span>DormPay</span>
         </Link>
         <PrefsControls />

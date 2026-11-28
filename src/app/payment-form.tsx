@@ -537,7 +537,7 @@ function SaveQr({ url }: { url: string }) {
 
 /**
  * The KHQR inside a scan frame. It is sized to the screen (never taller than
- * about 55% of it), so the amount, the QR and the buttons below fit on a phone
+ * about 55% of it; svh, so it does not resize while the phone toolbar shows or hides on scroll), so the amount, the QR and the buttons below fit on a phone
  * without scrolling, and it keeps PayWay's card shape whatever the template.
  */
 function ScanFrame({ url, className }: { url: string; className?: string | false }) {
@@ -560,12 +560,12 @@ function ScanFrame({ url, className }: { url: string; className?: string | false
         <span aria-hidden className={cn(corner, "bottom-0 right-0 rounded-br-2xl border-b-4 border-r-4")} />
 
         {state === "loading" && (
-          <div className="flex aspect-[3/4] h-[min(55dvh,26rem)] max-w-full items-center justify-center rounded-xl bg-slate-100">
+          <div className="flex aspect-[3/4] h-[min(55svh,26rem)] max-w-full items-center justify-center rounded-xl bg-slate-100">
             <Spinner label={t("Loading QR")} className="size-6 text-slate-400" />
           </div>
         )}
         {state === "error" && (
-          <div className="flex aspect-[3/4] h-[min(55dvh,26rem)] max-w-full flex-col items-center justify-center gap-2 rounded-xl bg-slate-100 p-4 text-center text-sm text-slate-600">
+          <div className="flex aspect-[3/4] h-[min(55svh,26rem)] max-w-full flex-col items-center justify-center gap-2 rounded-xl bg-slate-100 p-4 text-center text-sm text-slate-600">
             <QrCode className="size-8 text-slate-400" aria-hidden />
             {t("Could not load the QR. Use “Create a new QR” after it expires, or reload the page.")}
           </div>
@@ -578,7 +578,7 @@ function ScanFrame({ url, className }: { url: string; className?: string | false
           onLoad={() => setState("ready")}
           onError={() => setState("error")}
           className={cn(
-            "block h-auto max-h-[min(55dvh,26rem)] w-auto max-w-full rounded-xl object-contain shadow-sm [-webkit-touch-callout:default]",
+            "block h-auto max-h-[min(55svh,26rem)] w-auto max-w-full rounded-xl object-contain shadow-sm [-webkit-touch-callout:default]",
             state !== "ready" && "hidden",
           )}
         />
