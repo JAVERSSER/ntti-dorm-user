@@ -15,8 +15,21 @@ type Field = "room" | "month" | "student_name" | "grade" | "institution";
 
 export type StartState =
   | { status: "idle" }
-  | { status: "error"; message: string; fields?: Partial<Record<Field, string>> }
+  | { status: "error"; message: string; fields?: Partial<Record<Field, string>>; detail?: string }
   | { status: "qr"; tranId: string; amount: number; monthLabel: string; studentName: string; qrImageUrl: string; deeplink: string | null; expiresAt: string };
+
+/**
+ * The technical reason for a failure, shown on the page only while the app runs
+ * against the PayWay sandbox (a test deployment), so problems can be found
+ * without access to the server logs. Never shown with real PayWay.
+ */
+function testDetail(error: unknown): string | undefined {
+  const base = process.env.PAYWAY_BASE_URL ?? "";
+  const testing = process.env.NODE_ENV !== "production" || /sandbox/i.test(base) || !base;
+  if (!testing) return undefined;
+  const e = error as { message?: string; code?: string; details?: string } | null;
+  return [e?.message, e?.code, e?.details].filter(Boolean).join(" | ").slice(0, 400) || String(error);
+}
 
 function text(formData: FormData, key: string): string {
   const v = formData.get(key);
@@ -118,7 +131,7 @@ export async function startPayment(_prev: StartState, formData: FormData): Promi
     qr = await createKhqr({ tranId, amount: fee, description: `Dormitory fee ${monthLabel} - Room ${room}`, callbackUrl: callbackUrl(), lifetimeMinutes: lifetime });
   } catch (error) {
     console.error("[start] payway", (error as Error).message);
-    return { status: "error", message: "Could not create the payment QR. Please try again in a moment." };
+    return { status: "error", message: "Could not create the payment QR. Please try again in a moment.", detail: testDetail(error) };
   }
 
   const expiresAt = new Date(Date.now() + lifetime * 60_000).toISOString();
@@ -139,7 +152,7 @@ export async function startPayment(_prev: StartState, formData: FormData): Promi
   });
   if (error) {
     console.error("[start] insert", error);
-    return { status: "error", message: "Could not create the payment QR. Please try again in a moment." };
+    return { status: "error", message: "Could not create the payment QR. Please try again in a moment.", detail: testDetail(error) };
   }
 
   return { status: "qr", tranId, amount: fee, monthLabel, studentName, qrImageUrl: `/qr/${tranId}`, deeplink: qr.deeplink, expiresAt };

@@ -105,7 +105,12 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, onR
 
       {/* Kept mounted (hidden) while the QR shows, so "Change details" brings the answers back. */}
       <form onSubmit={onSubmit} noValidate className={cn("space-y-6", qr && "hidden")}>
-        {state.status === "error" && <Alert tone="error">{t(state.message)}</Alert>}
+        {state.status === "error" && (
+          <Alert tone="error">
+            {t(state.message)}
+            {state.detail && <span className="mt-1 block break-all font-mono text-xs opacity-80">{state.detail}</span>}
+          </Alert>
+        )}
 
         <Card className="space-y-4">
           <StepTitle n={1}>{t("Your details")}</StepTitle>
