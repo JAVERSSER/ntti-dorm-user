@@ -5,11 +5,20 @@ import { useActionState, useEffect, useRef, useState, useSyncExternalStore, useT
 import { Alert, buttonClass, Card, cn, Spinner } from "@/components/ui";
 import { nextDownloadName, removeReceipt, saveReceipt, useSavedReceipts, type SavedReceipt } from "@/lib/local-saves";
 import type { PaidResult } from "@/lib/payments";
-import { checkPayment, startPayment, type StartState } from "./actions";
+import { checkPayment, simulatePayment, startPayment, type StartState } from "./actions";
 import { useT } from "@/i18n/client";
 
 type Resident = { room: string; name: string; grade: string; institution: string };
-type Props = { rooms: string[]; institutions: string[]; grades: string[]; residents: Resident[]; monthlyFee: number | null; months: { value: string; label: string }[] };
+type Props = {
+  rooms: string[];
+  institutions: string[];
+  grades: string[];
+  residents: Resident[];
+  monthlyFee: number | null;
+  months: { value: string; label: string }[];
+  /** PAYMENT_TEST_MODE: show the "Simulate payment" button (never in production). */
+  testMode?: boolean;
+};
 type QrState = Extract<StartState, { status: "qr" }>;
 
 /** Value of the "my name is not in the list" choice. */
@@ -26,13 +35,21 @@ export function PaymentForm(props: Props) {
   const [formKey, setFormKey] = useState(0);
   return (
     <div className="space-y-6">
-      <Inner key={formKey} {...props} onReset={() => setFormKey((k) => k + 1)} />
+      <Inner
+        key={formKey}
+        {...props}
+        onReset={() => {
+          // Fresh, empty form for the next student, from the top of the page.
+          setFormKey((k) => k + 1);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+      />
       <MyReceipts />
     </div>
   );
 }
 
-function Inner({ rooms, institutions, grades, residents, monthlyFee, months, onReset }: Props & { onReset: () => void }) {
+function Inner({ rooms, institutions, grades, residents, monthlyFee, months, testMode, onReset }: Props & { onReset: () => void }) {
   const t = useT();
   const [room, setRoom] = useState("");
   const month = months[0]?.value ?? "";
@@ -42,8 +59,6 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, onR
   const [state, formAction, starting] = useActionState<StartState, FormData>(startPayment, { status: "idle" });
   const [, startTransition] = useTransition();
   const lastForm = useRef<FormData | null>(null);
-  /** QR the student closed with "Change details"; the details form shows again. */
-  const [closedTranId, setClosedTranId] = useState<string | null>(null);
   const [paid, setPaid] = useState<PaidResult | null>(null);
 
   if (paid) {
@@ -60,14 +75,17 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, onR
           {t("Reference")} <span className="ml-1 font-mono text-lg font-bold tracking-wider text-slate-900">{paid.reference}</span>
         </p>
         <ReceiptSaver receipt={paid} />
-        <button type="button" onClick={onReset} className={buttonClass("secondary", "w-full")}>
-          {t("Pay for someone else")}
-        </button>
+        <div className="space-y-2">
+          <button type="button" onClick={onReset} className={buttonClass("primary", "w-full")}>
+            <CheckCircle2 className="size-5" aria-hidden /> {t("Done")}
+          </button>
+          <p className="text-xs text-slate-500">{t("Your receipt is kept below, in “My receipts on this phone”. Tap Done to pay for someone else.")}</p>
+        </div>
       </Card>
     );
   }
 
-  const qr = state.status === "qr" && state.tranId !== closedTranId ? state : null;
+  const qr = state.status === "qr" ? state : null;
   const errors = state.status === "error" ? (state.fields ?? {}) : {};
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -101,9 +119,9 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, onR
 
   return (
     <>
-      {qr && <PayStep key={qr.tranId} qr={qr} renewing={starting} onNewQr={newQr} onBack={() => setClosedTranId(qr.tranId)} onPaid={setPaid} />}
+      {qr && <PayStep key={qr.tranId} qr={qr} renewing={starting} onNewQr={newQr} onPaid={setPaid} testMode={testMode} />}
 
-      {/* Kept mounted (hidden) while the QR shows, so "Change details" brings the answers back. */}
+      {/* Kept mounted (hidden) while the QR shows, so "Create a new QR" can send the same answers again. */}
       <form onSubmit={onSubmit} noValidate className={cn("space-y-6", qr && "hidden")}>
         {state.status === "error" && (
           <Alert tone="error">
@@ -236,7 +254,7 @@ type Watch = { state: "pending" } | { state: "expired" } | { state: "failed"; me
  * (and as soon as the student comes back from the banking app) whether PayWay
  * has the payment; once it does, the receipt shows.
  */
-function PayStep({ qr, renewing, onNewQr, onBack, onPaid }: { qr: QrState; renewing: boolean; onNewQr: () => void; onBack: () => void; onPaid: (paid: PaidResult) => void }) {
+function PayStep({ qr, renewing, onNewQr, onPaid, testMode }: { qr: QrState; renewing: boolean; onNewQr: () => void; onPaid: (paid: PaidResult) => void; testMode?: boolean }) {
   const t = useT();
   const [watch, setWatch] = useState<Watch>({ state: "pending" });
   const secondsLeft = useSecondsLeft(qr.expiresAt);
@@ -296,12 +314,7 @@ function PayStep({ qr, renewing, onNewQr, onBack, onPaid }: { qr: QrState; renew
 
   return (
     <Card className="space-y-5" data-no-refresh>
-      <div className="flex items-start justify-between gap-3">
-        <StepTitle n={2}>{t("Scan to pay")}</StepTitle>
-        <button type="button" onClick={onBack} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800" aria-label={t("Change details")}>
-          <X className="size-5" aria-hidden />
-        </button>
-      </div>
+      <StepTitle n={2}>{t("Scan to pay")}</StepTitle>
 
       {/* The amount is on the KHQR card itself; the expired screen has no card, so it shows it here. */}
       <p className="-mt-2 truncate text-center text-sm text-slate-600">
@@ -332,6 +345,7 @@ function PayStep({ qr, renewing, onNewQr, onBack, onPaid }: { qr: QrState; renew
             <Spinner label={t("Waiting for payment")} className="size-4 shrink-0" />
             {t("Scan with any KHQR banking app · this page updates by itself.")}
           </p>
+          {testMode && <SimulatePayment tranId={qr.tranId} onPaid={onPaid} />}
         </>
       ) : (
         <div className="space-y-3">
@@ -343,12 +357,6 @@ function PayStep({ qr, renewing, onNewQr, onBack, onPaid }: { qr: QrState; renew
           </button>
         </div>
       )}
-
-      <p className="text-center">
-        <button type="button" onClick={onBack} className="rounded-lg px-2 py-1 text-sm font-medium text-slate-600 underline-offset-4 hover:text-slate-900 hover:underline">
-          {t("Change details")}
-        </button>
-      </p>
     </Card>
   );
 }
@@ -366,6 +374,43 @@ function useIsPhone() {
   );
 }
 
+
+/**
+ * Test mode only (PAYMENT_TEST_MODE=true on a dev server): records this QR as
+ * paid without PayWay, as if it was scanned and paid, so the whole flow can be
+ * tried. English only, never shown to students.
+ */
+function SimulatePayment({ tranId, onPaid }: { tranId: string; onPaid: (paid: PaidResult) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await simulatePayment(tranId);
+      if (res.state === "paid") {
+        const { state: _state, ...paid } = res; // eslint-disable-line @typescript-eslint/no-unused-vars
+        onPaid(paid);
+        return;
+      }
+      setError(res.state === "failed" ? res.message : `Not recorded (${res.state}).`);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="space-y-2 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50 p-3 text-center">
+      <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">Test mode · not shown to students</p>
+      <button type="button" onClick={run} disabled={busy} className={buttonClass("secondary", "w-full")}>
+        {busy ? <Spinner label="Recording" /> : <CheckCircle2 className="size-5 text-emerald-600" aria-hidden />} Simulate payment (as if scanned and paid)
+      </button>
+      {error && <p className="text-sm text-red-700">{error}</p>}
+    </div>
+  );
+}
 
 /** iPhone / iPad. Every iOS browser (Safari, Chrome, Firefox, Edge, in-app) is WebKit. */
 function isIOS() {

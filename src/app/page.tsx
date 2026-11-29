@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { Alert } from "@/components/ui";
+import { env } from "@/lib/env";
 import { getFormOptions, type FormOptions } from "@/lib/form-data";
 import { PaymentForm } from "./payment-form";
 import { getT } from "@/i18n/server";
@@ -26,7 +27,7 @@ export default async function HomePage() {
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("Pay dormitory fee")}</h1>
         <p className="mt-1.5 text-slate-600">{t("Fill in your details, then scan your QR to pay. Your payment is confirmed automatically.")}</p>
       </header>
-      <PaymentForm {...options} />
+      <PaymentForm {...options} testMode={env.paymentTestMode} />
     </div>
   );
 }

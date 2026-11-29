@@ -49,7 +49,6 @@ export const km: Record<string, string> = {
   "Creating QR…": "កំពុងបង្កើត QR…",
   "Get payment QR": "យក QR បង់ប្រាក់",
   "Scan to pay": "ស្កេនដើម្បីបង់",
-  "Change details": "កែព័ត៌មាន",
   "Pay in ABA Mobile": "បង់ក្នុង ABA Mobile",
   "Waiting for payment": "កំពុងរង់ចាំការបង់ប្រាក់",
   "Expires in {time}": "ផុតកំណត់ក្នុង {time}",
@@ -66,7 +65,8 @@ export const km: Record<string, string> = {
   "Payment received": "បានទទួលការបង់ប្រាក់",
   "Thank you, {name}. Your dormitory fee for {month} is paid.": "សូមអរគុណ {name}។ ថ្លៃអន្តេវាសិកដ្ឋានរបស់អ្នកសម្រាប់ខែ {month} បានបង់រួចហើយ។",
   Reference: "លេខយោង",
-  "Pay for someone else": "បង់ឱ្យអ្នកផ្សេង",
+  Done: "រួចរាល់",
+  "Your receipt is kept below, in “My receipts on this phone”. Tap Done to pay for someone else.": "បង្កាន់ដៃរបស់អ្នកត្រូវបានរក្សាទុកខាងក្រោម ក្នុង «បង្កាន់ដៃរបស់ខ្ញុំនៅលើទូរសព្ទនេះ»។ ចុច «រួចរាល់» ដើម្បីបង់ឱ្យអ្នកផ្សេង។",
   "Your payment receipt": "បង្កាន់ដៃបង់ប្រាក់របស់អ្នក",
   "My receipts on this phone": "បង្កាន់ដៃរបស់ខ្ញុំនៅលើទូរសព្ទនេះ",
 

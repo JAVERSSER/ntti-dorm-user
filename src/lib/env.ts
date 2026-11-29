@@ -48,6 +48,13 @@ export const env = {
     return optional("PAYWAY_QR_TEMPLATE") ?? "template3_color";
   },
   /** How long a generated QR can be paid (minutes, at least 3). */
+  /**
+   * Local testing without paying: PAYMENT_TEST_MODE=true shows a "Simulate
+   * payment" button on the QR screen. Always off in a production build.
+   */
+  get paymentTestMode() {
+    return process.env.NODE_ENV !== "production" && optional("PAYMENT_TEST_MODE") === "true";
+  },
   get paywayQrLifetimeMinutes() {
     const n = Number(optional("PAYWAY_QR_LIFETIME_MINUTES"));
     return Number.isFinite(n) && n >= 3 ? Math.round(n) : 15;

@@ -45,6 +45,17 @@ function callbackUrl(): string | null {
 }
 
 /** Step 1 → 2: check the student's details, then create a one-time KHQR for the monthly fee. */
+/**
+ * Bump when the KHQR card's look changes (src/lib/khqr-card.tsx). Browsers keep
+ * each QR image for an hour and a still-open QR is shown again with the same
+ * transaction id, so a new look needs a new URL to show up.
+ */
+const QR_CARD_VERSION = 3;
+
+function qrImageUrl(tranId: string) {
+  return `/qr/${tranId}?v=${QR_CARD_VERSION}`;
+}
+
 export async function startPayment(_prev: StartState, formData: FormData): Promise<StartState> {
   // Honeypot: real people never fill this hidden field.
   if (text(formData, "website")) return { status: "error", message: "Could not continue. Please try again." };
@@ -112,7 +123,7 @@ export async function startPayment(_prev: StartState, formData: FormData): Promi
     // A QR of theirs that can still be paid: show it again instead of making another.
     const open = await findOpenQr({ ...who, grade, institution, amount: fee });
     if (open) {
-      return { status: "qr", tranId: open.tranId, amount: fee, monthLabel, studentName, qrImageUrl: `/qr/${open.tranId}`, deeplink: open.deeplink, expiresAt: open.expiresAt };
+      return { status: "qr", tranId: open.tranId, amount: fee, monthLabel, studentName, qrImageUrl: qrImageUrl(open.tranId), deeplink: open.deeplink, expiresAt: open.expiresAt };
     }
 
     const key = nameKey(studentName);
@@ -155,7 +166,7 @@ export async function startPayment(_prev: StartState, formData: FormData): Promi
     return { status: "error", message: "Could not create the payment QR. Please try again in a moment.", detail: testDetail(error) };
   }
 
-  return { status: "qr", tranId, amount: fee, monthLabel, studentName, qrImageUrl: `/qr/${tranId}`, deeplink: qr.deeplink, expiresAt };
+  return { status: "qr", tranId, amount: fee, monthLabel, studentName, qrImageUrl: qrImageUrl(tranId), deeplink: qr.deeplink, expiresAt };
 }
 
 /** Polled by the page while the QR is shown. */
@@ -169,5 +180,22 @@ export async function checkPayment(tranId: string): Promise<PaymentProgress> {
     console.error("[check]", (error as Error).message);
     // Temporary problem (network, PayWay busy): the page simply asks again.
     return { state: "pending", expiresAt: new Date(Date.now() + 60_000).toISOString() };
+  }
+}
+
+/**
+ * Test mode only (PAYMENT_TEST_MODE=true, never in production): record this QR
+ * as paid, as if the student had scanned and paid it, without PayWay. Runs the
+ * real recording steps, so the payment, the receipt and the admin pages can be
+ * tried. The payment is marked TEST (APV "TEST", admin note).
+ */
+export async function simulatePayment(tranId: string): Promise<PaymentProgress> {
+  if (!env.paymentTestMode) return { state: "failed", message: "Test mode is off." };
+  if (typeof tranId !== "string" || !/^[A-Z0-9]{1,20}$/.test(tranId)) return { state: "failed", message: "Unknown payment." };
+  try {
+    return (await syncPayment(tranId, { simulatePaid: true })) ?? { state: "failed", message: "Unknown payment." };
+  } catch (error) {
+    console.error("[simulate]", (error as Error).message);
+    return { state: "failed", message: (error as Error).message };
   }
 }

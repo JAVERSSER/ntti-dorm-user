@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "./supabase";
-import { checkTransaction } from "./payway";
+import { checkTransaction, type TransactionStatus } from "./payway";
 import { payableMonths } from "./options";
 import { receiptUrl } from "./receipt";
 
@@ -49,8 +49,10 @@ async function paidResult(tx: TxRow, submissionId: string): Promise<PaymentProgr
  * The right amount → "approved". A different amount → "pending" (waiting review),
  * so the money PayWay received is never lost and the office decides.
  * Pass recheckFailed to ask PayWay again about a QR already marked failed.
+ * simulatePaid (test mode only, see simulatePayment) skips asking PayWay and
+ * records the QR as paid in full, marked TEST, through the same steps.
  */
-export async function syncPayment(tranId: string, opts: { recheckFailed?: boolean } = {}): Promise<PaymentProgress | null> {
+export async function syncPayment(tranId: string, opts: { recheckFailed?: boolean; simulatePaid?: boolean } = {}): Promise<PaymentProgress | null> {
   const supabase = db();
   const { data: tx, error } = await supabase.from("payway_transactions").select("*").eq("tran_id", tranId).maybeSingle<TxRow>();
   if (error) throw error;
@@ -59,7 +61,9 @@ export async function syncPayment(tranId: string, opts: { recheckFailed?: boolea
   if (tx.status === "paid" && tx.submission_id) return paidOrReview(tx, tx.submission_id);
   if (tx.status === "failed" && !opts.recheckFailed) return { state: "failed", message: NOT_COMPLETED };
 
-  const status = await checkTransaction(tranId);
+  const status: TransactionStatus = opts.simulatePaid
+    ? { state: "paid", amount: Number(tx.amount), currency: tx.currency, apv: "TEST" }
+    : await checkTransaction(tranId);
 
   if (status.state === "pending") {
     if (tx.status === "failed") return { state: "failed", message: NOT_COMPLETED };
@@ -91,7 +95,9 @@ export async function syncPayment(tranId: string, opts: { recheckFailed?: boolea
       slip_path: null,
       status: matches ? "approved" : "pending",
       reviewed_at: matches ? now : null,
-      admin_note: matches
+      admin_note: opts.simulatePaid
+        ? `TEST PAYMENT (simulated, no money received) · ${expected.toFixed(2)} ${tx.currency}`
+        : matches
         ? `Paid with ABA PayWay KHQR · ${expected.toFixed(2)} ${tx.currency}${apv}`
         : `CHECK AMOUNT: PayWay received ${status.amount.toFixed(2)} ${currency}, the fee was ${expected.toFixed(2)} ${tx.currency}${apv}. Approve, or refund and reject.`,
       // What was really received (a currency the table does not know is noted above, the fee's currency kept here).

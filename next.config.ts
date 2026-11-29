@@ -11,9 +11,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  // Dev only: let phones on the same network load the dev server, whatever private
-  // range it uses: home Wi-Fi (192.168.x.x), iPhone hotspot (172.20.10.x), office (10.x.x.x).
-  allowedDevOrigins: ["192.168.*.*", "172.*.*.*", "10.*.*.*"],
+  // Dev only: let phones on the same Wi-Fi (http://192.168.x.x:3000) load the dev server.
+  allowedDevOrigins: ["192.168.*.*"],
   outputFileTracingRoot: path.join(__dirname),
   // The receipt image reads its Khmer font from disk: ship it with that route.
   outputFileTracingIncludes: { "/receipt/[reference]": ["./src/assets/fonts/**"] },
