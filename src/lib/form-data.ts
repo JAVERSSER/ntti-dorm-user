@@ -1,8 +1,7 @@
 import "server-only";
 import { db } from "./supabase";
 import { env } from "./env";
-import { payableMonths } from "./options";
-import { GRADES } from "./options";
+import { DEFAULT_CLOSED_MESSAGE, GRADES, monthChoices, nextOpening, parseDefault, parsePeriods, payableMonths, type MonthChoice, type PayableMonth } from "./options";
 
 export type FormOptions = {
   rooms: string[];
@@ -12,35 +11,53 @@ export type FormOptions = {
   residents: { room: string; name: string; grade: string; institution: string }[];
   /** Monthly fee in USD from admin Settings; null until an admin sets it. */
   monthlyFee: number | null;
-  /** Months the resident can pay for (the current month only). */
-  months: { value: string; label: string }[];
-  /** Set when an admin closed payments for today (Settings → Payment closed days). */
-  closed: PaymentClosure | null;
+  /** Months the resident can pay for today (Settings → Payment schedule). Empty = none open. */
+  months: PayableMonth[];
+  /** This month and next month, for the month picker. */
+  choices: MonthChoice[];
+  /** Who to contact when payments are closed or a month's time has ended (Settings → Payment schedule). */
+  closedMessage: string;
+  /** When no month is open: the next scheduled opening, if any. */
+  nextOpen: { label: string; opens: string; note: string | null } | null;
 };
 
-export type PaymentClosure = { date: string; note: string | null };
+export type PaymentSchedule = {
+  months: PayableMonth[];
+  choices: MonthChoice[];
+  closedMessage: string;
+  nextOpen: { label: string; opens: string; note: string | null } | null;
+};
+
 
 /** Today in Phnom Penh as YYYY-MM-DD. */
 export function todayLocal(now = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Asia/Phnom_Penh" }).format(now);
 }
 
-/**
- * Whether payments are closed today (an admin picked today as a closed day), or null when open.
- * Before the closed-days migration is run the columns are missing: treated as open.
- */
-export async function getPaymentClosure(): Promise<PaymentClosure | null> {
-  const { data, error } = await db().from("app_settings").select("payment_closed_dates, payment_closed_note").eq("id", 1).maybeSingle();
-  if (error) {
-    if (error.code === "42703") return null; // column does not exist yet
-    throw error;
-  }
-  const today = env.paymentTestToday ?? todayLocal();
-  const dates = (data?.payment_closed_dates as string[] | null) ?? [];
-  if (!dates.some((d) => String(d).slice(0, 10) === today)) return null;
-  const note = (data?.payment_closed_note as string | null)?.trim();
-  return { date: today, note: note || null };
+/** "Today" for the payment schedule: Phnom Penh date, or PAYMENT_TEST_TODAY in development. */
+export function scheduleToday(): string {
+  return env.paymentTestToday ?? todayLocal();
 }
+
+/**
+ * What residents can pay for today, from admin Settings:
+ * - months: the months open today (Payment schedule; other months use the default schedule)
+ * Columns that do not exist yet (migration not run) count as "not set".
+ */
+export async function getPaymentSchedule(): Promise<PaymentSchedule> {
+  const { data, error } = await db().from("app_settings").select("*").eq("id", 1).maybeSingle();
+  if (error) throw error;
+  const today = scheduleToday();
+  const periods = parsePeriods(data?.payment_periods);
+  const def = parseDefault(data?.payment_default);
+  const months = payableMonths(today, periods, def);
+  const next = months.length ? null : nextOpening(today, periods, def);
+
+
+  const closedMessage = (typeof data?.payment_closed_message === "string" && data.payment_closed_message.trim()) || DEFAULT_CLOSED_MESSAGE;
+  return { months, choices: monthChoices(today, periods, def), closedMessage, nextOpen: next && { label: next.label, opens: next.opens, note: next.note } };
+}
+
 
 /** Monthly fee (USD) set in admin Settings, or null when not set yet. */
 export async function getMonthlyFee(): Promise<number | null> {
@@ -62,13 +79,13 @@ export async function getGrades(): Promise<string[]> {
 
 export async function getFormOptions(): Promise<FormOptions> {
   const supabase = db();
-  const [rooms, institutions, monthlyFee, residents, grades, closed] = await Promise.all([
+  const [rooms, institutions, monthlyFee, residents, grades, schedule] = await Promise.all([
     supabase.from("rooms").select("name").eq("is_active", true).order("name"),
     supabase.from("institutions").select("code, name").eq("is_active", true).order("code"),
     getMonthlyFee(),
     supabase.from("dorm_residents").select("room, full_name, grade, institution").eq("is_active", true).order("full_name").limit(5000),
     getGrades(),
-    getPaymentClosure(),
+    getPaymentSchedule(),
   ]);
   // The roster is optional: if it is missing, the form falls back to typing a name.
   if (residents.error) console.error("[options] residents", residents.error.message);
@@ -93,7 +110,9 @@ export async function getFormOptions(): Promise<FormOptions> {
       institution: schoolCode.get(String(r.institution ?? "").toLowerCase()) ?? "",
     })),
     monthlyFee,
-    months: payableMonths(),
-    closed,
+    months: schedule.months,
+    choices: schedule.choices,
+    closedMessage: schedule.closedMessage,
+    nextOpen: schedule.nextOpen,
   };
 }

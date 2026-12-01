@@ -43,6 +43,10 @@ function formatTime(iso: string) {
   }).format(new Date(iso));
 }
 
+function formatDay(iso: string) {
+  return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "Asia/Phnom_Penh" }).format(new Date(iso));
+}
+
 /**
  * The payment receipt as a PNG file download (Content-Disposition: attachment),
  * so phones save it instead of opening it — same approach as /qr/[tranId].
@@ -55,7 +59,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ refe
 
   const { data, error } = await db()
     .from("payment_submissions")
-    .select("reference, room, student_name, grade, institution, for_month, created_at, status, amount, currency, paid_at")
+    // "*": is_cash / is_late exist only after the late and cash payment migrations.
+    .select("*")
     .eq("reference", reference)
     .maybeSingle();
   if (error) {
@@ -68,11 +73,20 @@ export async function GET(request: Request, { params }: { params: Promise<{ refe
   const confirmed = data.status === "approved";
   const amount = data.amount != null ? formatAmount(Number(data.amount), (data.currency as string | null) ?? "USD") : null;
   const month = formatMonth(String(data.for_month));
+  // Added by the office by hand: cash, bank transfer, or other (manual_method; older rows only is_cash).
+  const manual = (data.manual_method as string | null | undefined) ?? (data.is_cash === true ? "cash" : null);
+  const isCash = manual === "cash";
+  const isLate = data.is_late === true;
+  const method = manual === "cash" ? "Cash" : manual === "bank" ? "Bank transfer" : manual === "other" ? "Other" : data.payway_tran_id ? "ABA KHQR" : "Bank transfer";
   const rows: [string, string][] = [
     ["Student", data.student_name as string],
     ["Room", data.room as string],
     ["Month", month],
-    [data.paid_at ? "Date" : "Submitted", formatTime((data.paid_at ?? data.created_at) as string)],
+    // Cash is recorded by the day it was received, so no time of day.
+    [data.paid_at ? "Date" : "Submitted", manual ? formatDay(data.paid_at as string) : formatTime((data.paid_at ?? data.created_at) as string)],
+    ["Paid by", isLate ? `${method} · late` : method],
+    // Cash: the office's receipt number (C-2026-0001), given by the database.
+    ...(typeof data.receipt_no === "string" && data.receipt_no ? [["Receipt no.", data.receipt_no] as [string, string]] : []),
     ["Reference", data.reference as string],
   ];
   const tone = confirmed
@@ -131,7 +145,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ refe
             style={{ marginTop: 20, flexShrink: 0, display: "flex", alignItems: "center", gap: 12, padding: "8px 24px", borderRadius: 999, background: tone.soft, color: tone.text, fontSize: 26, lineHeight: 1.3, fontWeight: 700 }}
           >
             <div style={{ width: 12, height: 12, borderRadius: 6, background: tone.solid }} />
-            {confirmed ? "Paid" : "Waiting for the office"}
+            {confirmed ? (isLate ? "Paid late" : "Paid") : "Waiting for the office"}
           </div>
 
           {amount && <div style={{ display: "flex", flexShrink: 0, marginTop: 36, fontSize: 104, lineHeight: 1.15, fontWeight: 700, letterSpacing: -2, color: SLATE_900 }}>{amount}</div>}
@@ -152,20 +166,29 @@ export async function GET(request: Request, { params }: { params: Promise<{ refe
             {rows.map(([label], i) => (
               <div key={label} style={{ display: "flex", justifyContent: "space-between", padding: "18px 0", lineHeight: 1.3, borderTop: i ? "2px solid #f1f5f9" : "none", fontSize: 32 }}>
                 <div style={{ color: SLATE_500 }}>{label}</div>
-                <div style={{ color: SLATE_900, fontWeight: 700, maxWidth: 600, textAlign: "right", letterSpacing: label === "Reference" ? 4 : 0, display: "flex" }}>{values[i]}</div>
+                <div style={{ color: SLATE_900, fontWeight: 700, maxWidth: 600, textAlign: "right", letterSpacing: label === "Reference" || label === "Receipt no." ? 4 : 0, display: "flex" }}>{values[i]}</div>
               </div>
             ))}
           </div>
 
           <div style={{ marginTop: "auto", fontSize: 24, color: "#94a3b8", display: "flex" }}>
-            {!confirmed ? "The dormitory office will check your payment." : data.paid_at ? "Paid with ABA KHQR · confirmed by ABA PayWay" : "Approved by the dormitory office"}
+            {!confirmed
+              ? "The dormitory office will check your payment."
+              : manual
+                ? isCash
+                  ? "Paid in cash · received by the dormitory office"
+                  : "Payment recorded by the dormitory office"
+                : data.payway_tran_id
+                  ? "Paid with ABA KHQR · confirmed by ABA PayWay"
+                  : "Approved by the dormitory office"}
           </div>
         </div>
       </div>
     ),
     {
       width: 1080,
-      height: 1580,
+      // 6 rows fit 1660 px; each extra row (receipt no.) needs about 74 px more.
+      height: 1660 + Math.max(0, rows.length - 6) * 74,
       fonts,
       headers: {
         "Content-Disposition": `attachment; filename="${downloadName(query.get("name"), `dormpay-receipt-${reference}`)}.png"`,

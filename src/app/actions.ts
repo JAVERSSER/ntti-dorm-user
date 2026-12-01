@@ -2,21 +2,19 @@
 
 import { db } from "@/lib/supabase";
 import { env } from "@/lib/env";
-import { payableMonths } from "@/lib/options";
-import { getGrades, getMonthlyFee, getPaymentClosure } from "@/lib/form-data";
+import { getGrades, getMonthlyFee, getPaymentSchedule, type PaymentSchedule } from "@/lib/form-data";
 import { createKhqr, newTranId } from "@/lib/payway";
 import { getT } from "@/i18n/server";
 import { findOpenQr, findPaidForMonth, findWaitingReview, ilikeExact, nameKey, rosterName, syncPayment, syncPendingPayments, type PaymentProgress } from "@/lib/payments";
 import { burst, clientIp, qrQuota } from "@/lib/rate-limit";
 
-const CLOSED_TODAY = "Payments are closed today. Please come back and pay on another day.";
 const TOO_MANY = "Too many payment QRs were made. Please wait a few minutes and try again.";
 
 type Field = "room" | "month" | "student_name" | "grade" | "institution";
 
 export type StartState =
   | { status: "idle" }
-  | { status: "error"; message: string; fields?: Partial<Record<Field, string>>; detail?: string }
+  | { status: "error"; message: string; title?: string; fields?: Partial<Record<Field, string>>; detail?: string }
   | { status: "qr"; tranId: string; amount: number; monthLabel: string; studentName: string; qrImageUrl: string; deeplink: string | null; expiresAt: string };
 
 /**
@@ -67,9 +65,20 @@ export async function startPayment(_prev: StartState, formData: FormData): Promi
   const grade = text(formData, "grade");
   const institution = text(formData, "institution");
 
+  // What the admin allows today (Settings → Payment schedule).
+  let schedule: PaymentSchedule;
+  try {
+    schedule = await getPaymentSchedule();
+  } catch (error) {
+    console.error("[start] schedule", (error as Error).message);
+    return { status: "error", message: "Server error. Please try again in a moment." };
+  }
+  // Closed: the admin's contact message (Settings → Payment schedule), shown as written.
+  if (schedule.months.length === 0) return { status: "error", message: schedule.closedMessage, title: "Payments are closed right now" };
+
   const fields: Partial<Record<Field, string>> = {};
   if (!room) fields.room = "Please choose your room.";
-  if (!payableMonths().some((m) => m.value === month)) fields.month = "Please choose the month you are paying for.";
+  if (!schedule.months.some((m) => m.value === month)) fields.month = "Please choose the month you are paying for.";
   if (typedName.length < 2 || typedName.length > 120) fields.student_name = "Please enter your full name.";
   if (!grade || !(await getGrades()).includes(grade)) fields.grade = "Please choose your grade.";
   if (!institution) fields.institution = "Please choose where you study.";
@@ -77,16 +86,8 @@ export async function startPayment(_prev: StartState, formData: FormData): Promi
 
   // Quick limit before any database or PayWay work.
   const ip = await clientIp();
-  if (!burst(`start:${ip}`, 10, 60_000)) return { status: "error", message: TOO_MANY };
-
-  // An admin may close payments for today (Settings → Payment closed days).
-  try {
-    const closed = await getPaymentClosure();
-    if (closed) return { status: "error", message: closed.note ?? CLOSED_TODAY };
-  } catch (error) {
-    console.error("[start] closed days", (error as Error).message);
-    return { status: "error", message: "Server error. Please try again in a moment." };
-  }
+  // Per IP it is generous (a shared dormitory Wi-Fi is one IP); the per-student limits come later.
+  if (!burst(`start:${ip}`, 200, 60_000)) return { status: "error", message: TOO_MANY };
 
   const supabase = db();
   const [roomRow, instRow, fee] = await Promise.all([
@@ -110,7 +111,7 @@ export async function startPayment(_prev: StartState, formData: FormData): Promi
   }
   if (fee === null) return { status: "error", message: "The dormitory fee is not set yet. Please contact the dormitory office." };
 
-  const monthLabel = payableMonths().find((m) => m.value === month)?.label ?? month;
+  const monthLabel = schedule.months.find((m) => m.value === month)?.label ?? month;
   // A typed name that matches someone in this room's resident list is saved as the list spells it.
   const studentName = await rosterName(roomRow.data.name as string, typedName);
 
@@ -177,8 +178,7 @@ export async function startPayment(_prev: StartState, formData: FormData): Promi
     for_month: `${month}-01`,
     amount: fee,
     currency: "USD",
-    qr_string: qr.qrString,
-    qr_image: qr.qrImage,
+    qr_string: qr.qrString, // the QR is drawn from this; PayWay's picture is not stored
     deeplink: qr.deeplink,
     expires_at: expiresAt,
     client_ip: ip === "unknown" ? null : ip,
@@ -195,7 +195,11 @@ export async function startPayment(_prev: StartState, formData: FormData): Promi
 export async function checkPayment(tranId: string): Promise<PaymentProgress> {
   if (typeof tranId !== "string" || !/^[A-Z0-9]{1,20}$/.test(tranId)) return { state: "failed", message: "Unknown payment." };
   // The page polls every few seconds; far more than that is not a real visitor. Ask them to wait.
-  if (!burst(`check:${await clientIp()}`, 40, 60_000)) return { state: "pending", expiresAt: new Date(Date.now() + 60_000).toISOString() };
+  // Limited per QR, so students sharing one Wi-Fi (one IP) do not slow each other down,
+  // with a high per-IP ceiling (a whole dormitory polling at once) against floods.
+  const busy: PaymentProgress = { state: "pending", expiresAt: new Date(Date.now() + 60_000).toISOString() };
+  if (!burst(`check-tx:${tranId}`, 40, 60_000)) return busy;
+  if (!burst(`check:${await clientIp()}`, 6000, 60_000)) return busy;
   try {
     return (await syncPayment(tranId)) ?? { state: "failed", message: "Unknown payment." };
   } catch (error) {

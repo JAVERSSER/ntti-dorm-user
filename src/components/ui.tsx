@@ -17,7 +17,7 @@ export function buttonClass(variant: keyof Omit<typeof buttonStyles, "base"> = "
 
 export function Card({ className, children, ...rest }: ComponentProps<"section">) {
   return (
-    <section className={cn("rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm sm:p-6", className)} {...rest}>
+    <section className={cn("rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm sm:p-6", className)} {...rest}>
       {children}
     </section>
   );

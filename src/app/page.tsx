@@ -25,7 +25,7 @@ export default async function HomePage() {
     <div className="space-y-6">
       <header>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("Pay dormitory fee")}</h1>
-        <p className="mt-1.5 text-slate-600">{t("Fill in your details, then scan your QR to pay. Your payment is confirmed automatically.")}</p>
+        <p className="mt-1.5 text-sm text-slate-600 sm:text-base">{t("Fill in your details, then scan your QR to pay. Your payment is confirmed automatically.")}</p>
       </header>
       <PaymentForm {...options} testMode={env.paymentTestMode} />
     </div>

@@ -1,10 +1,10 @@
 "use client";
 
-import { Check, CheckCircle2, Clock, Copy, Download, QrCode, RotateCcw, Smartphone, X } from "lucide-react";
+import { Check, CheckCircle2, Clock, Copy, Download, Info, Lock, QrCode, RotateCcw, Smartphone } from "lucide-react";
 import Image from "next/image";
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore, useTransition, type FormEvent, type ReactNode } from "react";
 import { Alert, buttonClass, Card, cn, Spinner } from "@/components/ui";
-import { nextDownloadName, removeReceipt, saveActivePayment, saveReceipt, useActivePayment, useSavedReceipts, type SavedReceipt } from "@/lib/local-saves";
+import { nextDownloadName, saveActivePayment, useActivePayment } from "@/lib/local-saves";
 import type { PaidResult } from "@/lib/payments";
 import { checkPayment, simulatePayment, startPayment, type StartState } from "./actions";
 import { useT } from "@/i18n/client";
@@ -17,9 +17,14 @@ type Props = {
   grades: string[];
   residents: Resident[];
   monthlyFee: number | null;
-  months: { value: string; label: string }[];
-  /** Set when an admin closed payments for today. */
-  closed: { date: string; note: string | null } | null;
+  /** closes = last day residents can pay for that month (YYYY-MM-DD). */
+  months: { value: string; label: string; closes: string; note: string | null }[];
+  /** Who to contact when payments are closed or a month's time has ended. */
+  closedMessage: string;
+  /** This month and next month; only state "open" can be chosen. */
+  choices: { value: string; label: string; when: "this" | "next"; opens: string; closes: string; note: string | null; state: "open" | "soon" | "closed" }[];
+  /** When no month is open: the next scheduled opening (opens = YYYY-MM-DD), if any. */
+  nextOpen: { label: string; opens: string; note: string | null } | null;
   /** PAYMENT_TEST_MODE: show the "Simulate payment" button (never in production). */
   testMode?: boolean;
 };
@@ -29,9 +34,19 @@ type QrState = Extract<StartState, { status: "qr" }>;
 const OTHER = "__other__";
 
 /** How often the page asks the server whether the QR was paid. */
-const POLL_MS = 3000;
+const POLL_MS = 5000;
 /** A saved QR is brought back after a reload until this long after it expired. */
 const RESTORE_QR_MS = 60 * 60_000;
+
+/** "2026-12-25" → "25 Dec 2026". */
+function day(ymd: string) {
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${ymd}T00:00:00Z`));
+}
+
+/** "2026-12-31" → "31 Dec" (the year is on the card already). */
+function dayShort(ymd: string) {
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${ymd}T00:00:00Z`));
+}
 
 function usd(amount: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount);
@@ -51,16 +66,16 @@ export function PaymentForm(props: Props) {
           window.scrollTo({ top: 0, behavior: "smooth" });
         }}
       />
-      <MyReceipts />
     </div>
   );
 }
 
-function Inner({ rooms, institutions, grades, residents, monthlyFee, months, closed, testMode, onReset }: Props & { onReset: () => void }) {
+function Inner({ rooms, institutions, grades, residents, monthlyFee, months, choices, closedMessage, nextOpen, testMode, onReset }: Props & { onReset: () => void }) {
   const t = useT();
   const [room, setRoom] = useState("");
   const [month, setMonth] = useState(months[0]?.value ?? "");
-  const monthLabel = months.find((m) => m.value === month)?.label ?? months[0]?.label ?? "";
+  const chosen = months.find((m) => m.value === month);
+  const monthLabel = chosen?.label ?? "";
   const [pickedName, setPickedName] = useState("");
   const [grade, setGrade] = useState("");
   const [institution, setInstitution] = useState("");
@@ -68,11 +83,16 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, clo
   const [, startTransition] = useTransition();
   const lastForm = useRef<FormData | null>(null);
   const [paidNow, setPaidNow] = useState<PaidResult | null>(null);
+  // Grade and school filled from the resident list show as one line until "Change" is tapped.
+  const [editDetails, setEditDetails] = useState(false);
+  const errorBox = useRef<HTMLDivElement>(null);
   // Survives the tab being reloaded while the student is in their banking app.
   const active = useActivePayment<QrState, PaidResult>();
 
   useEffect(() => {
     if (state.status === "qr") saveActivePayment<QrState, PaidResult>({ kind: "qr", qr: state });
+    // The pay button is at the bottom of the screen: bring the error at the top into view.
+    if (state.status === "error") errorBox.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [state]);
 
   // A QR left from long ago (closed tab, another day) is not brought back.
@@ -108,8 +128,14 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, clo
 
   const noRooms = rooms.length === 0;
   const noFee = monthlyFee === null;
+  const notOpen = months.length === 0;
   const roomResidents = residents.filter((r) => r.room === room);
-  const typing = !room || roomResidents.length === 0 || pickedName === OTHER;
+  // With a resident list, the name is picked after the room; without one, it is typed at any time.
+  const waitingForRoom = !room && residents.length > 0;
+  const typing = !waitingForRoom && (roomResidents.length === 0 || pickedName === OTHER);
+  const picked = pickedName && pickedName !== OTHER ? roomResidents.find((r) => r.name === pickedName) : undefined;
+  const detailsFilled = !!picked && !!grade && !!institution && grade === picked.grade && institution === picked.institution;
+  const showDetailsLine = detailsFilled && !editDetails && !errors.grade && !errors.institution;
 
   function onRoom(next: string) {
     setRoom(next);
@@ -118,6 +144,7 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, clo
 
   function onName(next: string) {
     setPickedName(next);
+    setEditDetails(false);
     const r = roomResidents.find((x) => x.name === next);
     if (r?.grade && grades.includes(r.grade)) setGrade(r.grade);
     if (r?.institution && institutions.includes(r.institution)) setInstitution(r.institution);
@@ -130,10 +157,12 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, clo
       {/* Kept mounted (hidden) while the QR shows, so "Create a new QR" can send the same answers again. */}
       <form onSubmit={onSubmit} noValidate className={cn("space-y-6", qr && "hidden")}>
         {state.status === "error" && (
-          <Alert tone="error">
-            {t(state.message)}
-            {state.detail && <span className="mt-1 block break-all font-mono text-xs opacity-80">{state.detail}</span>}
-          </Alert>
+          <div ref={errorBox} className="scroll-mt-24">
+            <Alert tone="error" title={state.title && t(state.title)}>
+              {t(state.message)}
+              {state.detail && <span className="mt-1 block break-all font-mono text-xs opacity-80">{state.detail}</span>}
+            </Alert>
+          </div>
         )}
 
         <Card className="space-y-4">
@@ -141,29 +170,8 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, clo
           {noRooms && <Alert tone="warning">{t("No rooms are set up yet. Please contact the dormitory office.")}</Alert>}
 
           <input type="hidden" name="month" value={month} />
-          {months.length > 1 && (
-            <fieldset className="space-y-1.5">
-              <legend className="block text-sm font-semibold text-slate-800">{t("Month you are paying for")}</legend>
-              <div className="grid grid-cols-2 gap-2">
-                {months.map((m) => (
-                  <button
-                    key={m.value}
-                    type="button"
-                    aria-pressed={month === m.value}
-                    onClick={() => setMonth(m.value)}
-                    className={cn(
-                      "rounded-xl border px-3 py-2.5 text-sm font-semibold",
-                      month === m.value ? "border-brand-600 bg-brand-50 text-brand-700" : "border-slate-300 bg-white text-slate-700",
-                    )}
-                  >
-                    {t.date(m.label)}
-                  </button>
-                ))}
-              </div>
-              <p className="text-xs text-slate-500">{t("Paying late for last month? Choose last month. You can do this only in the first days of the month.")}</p>
-            </fieldset>
-          )}
-          {errors.month && <Alert tone="error">{t(errors.month)} {t("Please refresh the page.")}</Alert>}
+          {choices.length > 0 && <MonthPicker choices={choices} value={month} onChange={setMonth} fee={monthlyFee} closedMessage={closedMessage} />}
+          {errors.month && <Alert tone="error">{t(errors.month)} {month && t("Please refresh the page.")}</Alert>}
           <div className="space-y-1.5">
             <label htmlFor="room" className="block text-sm font-semibold text-slate-800">{t("Room")}</label>
             <SheetSelect id="room" name="room" label={t("Room")} placeholder={t("Choose your room")} options={rooms} value={room} onChange={onRoom} error={errors.room && t(errors.room)} />
@@ -217,54 +225,198 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, clo
                 }}
               />
             )}
-            {!room && residents.length > 0 && <p className="text-sm text-slate-500">{t("Choose your room first to pick your name.")}</p>}
+            {waitingForRoom && (
+              <p id="student_name" aria-disabled className={cn(inputClass(errors.student_name), "flex items-center bg-slate-50 text-slate-400")}>
+                {t("Choose your room first to pick your name.")}
+              </p>
+            )}
             <FieldError id="student_name" error={errors.student_name && t(errors.student_name)} />
           </div>
-          <SelectField id="grade" label={t("Grade")} options={grades} placeholder={t("Choose your grade")} error={errors.grade && t(errors.grade)} value={grade} onChange={setGrade} />
-          <SelectField
-            id="institution"
-            label={t("Student at")}
-            options={institutions}
-            placeholder={t("Choose your school")}
-            error={errors.institution && t(errors.institution)}
-            value={institution}
-            onChange={setInstitution}
-          />
+          {showDetailsLine ? (
+            // Filled from the resident list: one line, sent through hidden inputs.
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3">
+              <input type="hidden" name="grade" value={grade} />
+              <input type="hidden" name="institution" value={institution} />
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-slate-500">{t("Grade")} · {t("Student at")}</p>
+                <p className="flex items-start gap-1.5 font-semibold text-slate-900">
+                  <Check className="mt-1 size-4 shrink-0 text-emerald-600" aria-hidden />
+                  <span className="break-words">{grade} · {institution}</span>
+                </p>
+              </div>
+              <button type="button" onClick={() => setEditDetails(true)} className="shrink-0 rounded-lg px-2 py-1 text-sm font-semibold text-brand-700 hover:bg-brand-50">
+                {t("Change")}
+              </button>
+            </div>
+          ) : (
+            <>
+              <SelectField id="grade" label={t("Grade")} options={grades} placeholder={t("Choose your grade")} error={errors.grade && t(errors.grade)} value={grade} onChange={setGrade} />
+              <SelectField
+                id="institution"
+                label={t("Student at")}
+                options={institutions}
+                placeholder={t("Choose your school")}
+                error={errors.institution && t(errors.institution)}
+                value={institution}
+                onChange={setInstitution}
+              />
+            </>
+          )}
 
           {/* Honeypot for bots — hidden from people and screen readers. */}
           <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
         </Card>
 
-        <Card className="space-y-4">
-          <StepTitle n={2}>{t("Pay with KHQR")}</StepTitle>
-          {closed ? (
-            <Alert tone="warning" title={t("Payments are closed today")}>
-              {closed.note ?? t("Payments are closed today. Please come back and pay on another day.")}
-            </Alert>
-          ) : noFee ? (
-            <Alert tone="warning">{t("The dormitory fee is not set yet. Please contact the dormitory office.")}</Alert>
-          ) : (
-            <div className="flex items-baseline justify-between rounded-xl bg-slate-50 px-4 py-3">
-              <span className="text-sm text-slate-600">{t("Dormitory fee · {month}", { month: t.date(monthLabel) })}</span>
-              <span className="text-2xl font-bold text-slate-900">{usd(monthlyFee)}</span>
-            </div>
-          )}
-          <p className="text-sm text-slate-600">{t("You will get a QR for this exact amount. Pay it with ABA Mobile or any KHQR banking app — your payment is confirmed automatically.")}</p>
-          <button type="submit" disabled={starting || noRooms || noFee || !!closed} className={buttonClass("primary", "w-full")}>
-            {starting ? (
-              <>
-                <Spinner label={t("Creating QR")} /> {t("Creating QR…")}
-              </>
-            ) : (
-              <>
-                <QrCode className="size-5" aria-hidden /> {t("Get payment QR")}
-              </>
+        {notOpen ? (
+          <Alert tone="warning" title={t("Payments are closed right now")}>
+            {nextOpen && (
+              <span className="block">{t("Payments for {month} open on {date}.", { month: t.date(nextOpen.label), date: t.date(day(nextOpen.opens)) })}</span>
             )}
-          </button>
-        </Card>
+            {nextOpen?.note && <span className="mt-1 block">{nextOpen.note}</span>}
+            <span className="mt-1 block font-semibold">{closedMessage}</span>
+          </Alert>
+        ) : noFee ? (
+          <Alert tone="warning">{t("The dormitory fee is not set yet. Please contact the dormitory office.")}</Alert>
+        ) : (
+          // Fixed to the bottom of the screen, so the student never scrolls to find it.
+          // (Hidden with the form while the QR shows.)
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(0_0_0/0.06)] backdrop-blur">
+            {!qr && <PayBarSpace />}
+            <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs text-slate-500">
+                  {monthLabel ? t("Dormitory fee · {month}", { month: t.date(monthLabel) }) : t("Choose the month above")}
+                </p>
+                <p className="text-xl font-bold leading-tight text-slate-900">{usd(monthlyFee)}</p>
+              </div>
+              <button type="submit" disabled={starting || noRooms} className={buttonClass("primary", "shrink-0 px-4")}>
+                {starting ? (
+                  <>
+                    <Spinner label={t("Creating QR")} /> {t("Creating QR…")}
+                  </>
+                ) : (
+                  <>
+                    <QrCode className="size-5" aria-hidden /> {t("Get payment QR")}
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        )}
       </form>
     </>
   );
+}
+
+type Choice = Props["choices"][number];
+
+/**
+ * This month / Next month as two selectable cards. An open month shows the fee and
+ * its last day; one that is not open yet (or is over) is greyed out with the reason.
+ * The teacher's message for the chosen month shows once, under the cards.
+ */
+function MonthPicker({
+  choices,
+  value,
+  onChange,
+  fee,
+  closedMessage,
+}: {
+  choices: Choice[];
+  value: string;
+  onChange: (v: string) => void;
+  fee: number | null;
+  closedMessage: string;
+}) {
+  const t = useT();
+  const chosen = choices.find((c) => c.value === value && c.state === "open");
+  // A month whose payment time has ended: say so, with who to contact.
+  const expired = choices.find((c) => c.state === "closed");
+  return (
+    <fieldset className="space-y-2">
+      <legend className="mb-2 block text-sm font-semibold text-slate-800">{t("Month you are paying for")}</legend>
+      <div role="radiogroup" aria-label={t("Month you are paying for")} className="grid grid-cols-2 gap-3">
+        {choices.map((m) => {
+          const open = m.state === "open";
+          const selected = open && value === m.value;
+          return (
+            <button
+              key={m.value}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              disabled={!open}
+              onClick={() => onChange(m.value)}
+              className={cn(
+                "flex min-h-28 flex-col rounded-2xl border-2 p-3 text-left transition sm:p-4",
+                "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-600/25",
+                selected && "border-brand-600 bg-brand-50 shadow-sm dark:bg-brand-600/15",
+                open && !selected && "border-slate-200 bg-surface hover:border-brand-200 active:scale-[0.99]",
+                !open && "cursor-not-allowed border-dashed border-slate-200 bg-slate-50",
+              )}
+            >
+              <span className="flex items-center justify-between gap-2">
+                <span className={cn("text-[11px] font-semibold uppercase tracking-wide", selected ? "text-brand-700" : "text-slate-500")}>
+                  {t(m.when === "this" ? "This month" : "Next month")}
+                </span>
+                {/* Radio mark: filled check when chosen, empty ring when open, lock when not open. */}
+                <span
+                  aria-hidden
+                  className={cn(
+                    "flex size-5 shrink-0 items-center justify-center rounded-full",
+                    selected ? "bg-brand-600 text-white" : open ? "border-2 border-slate-300" : "text-slate-400",
+                  )}
+                >
+                  {selected ? <Check className="size-3.5" strokeWidth={3} /> : !open && <Lock className="size-4" />}
+                </span>
+              </span>
+              <span className={cn("mt-0.5 whitespace-nowrap text-base font-bold leading-tight sm:text-lg", open ? "text-slate-900" : "text-slate-400")}>{t.date(m.label)}</span>
+              {open && fee !== null && <span className={cn("mt-1 text-sm font-semibold", selected ? "text-brand-700" : "text-slate-600")}>{usd(fee)}</span>}
+
+              <span className="mt-auto pt-3" />
+              <span
+                className={cn(
+                  "inline-flex w-fit items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium",
+                  open ? "bg-emerald-50 text-emerald-700 dark:text-emerald-400" : m.state === "soon" ? "bg-amber-50 text-amber-800 dark:text-amber-300" : "bg-slate-100 text-slate-500",
+                )}
+              >
+                <Clock className="hidden size-3 shrink-0 min-[360px]:block" aria-hidden />
+                {open
+                  ? t("Pay until {date}", { date: t.date(dayShort(m.closes)) })
+                  : m.state === "soon"
+                    ? t("Opens {date}", { date: t.date(dayShort(m.opens)) })
+                    : t("Closed")}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {expired && (
+        <div className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:text-amber-200" role="status">
+          <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            <span className="block">{t("Payment time for {month} has ended ({date}).", { month: t.date(expired.label), date: t.date(day(expired.closes)) })}</span>
+            <span className="mt-0.5 block font-semibold">{closedMessage}</span>
+          </span>
+        </div>
+      )}
+      {chosen?.note && (
+        <p className="flex gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-700" aria-live="polite">
+          <Info className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden />
+          <span className="whitespace-pre-line">{chosen.note}</span>
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+/** While mounted (the pay bar shows), the page gets room at the bottom so the bar never hides the footer or the last field. */
+function PayBarSpace() {
+  useEffect(() => {
+    document.documentElement.classList.add("has-pay-bar");
+    return () => document.documentElement.classList.remove("has-pay-bar");
+  }, []);
+  return null;
 }
 
 /** Seconds left until `iso`, updated every second. */
@@ -687,27 +839,17 @@ function ScanFrame({ url, className }: { url: string; className?: string | false
 
 /**
  * Buttons of the success screen: "Save receipt" (left) and "Done" (right).
- * As soon as the payment is confirmed the receipt is kept in the browser
- * (My receipts). Nothing downloads on its own: the student taps "Save receipt"
+ * Nothing downloads on its own: the student taps "Save receipt"
  * (on iPhone the image is fetched ahead, so the share menu opens on that tap).
  * Where saving is blocked (in-app browsers), the receipt image is shown so it
  * can be pressed and held instead.
  */
-function ReceiptActions({ receipt, onDone }: { receipt: Omit<SavedReceipt, "savedAt">; onDone: () => void }) {
+function ReceiptActions({ receipt, onDone }: { receipt: { reference: string; receiptUrl: string }; onDone: () => void }) {
   const { status, start, warm } = useDownload(receipt.receiptUrl, `dormpay-receipt-${receipt.reference}`, { prefetch: true });
   const t = useT();
-  const label = useIosLabel(t("Save receipt to Photos"), t("Save receipt"));
-  const started = useRef(false);
+  const label = t("Save receipt");
   const [showImage, setShowImage] = useState(false);
   if (status === "hint" && !showImage) setShowImage(true); // stays once needed
-
-  useEffect(() => {
-    if (started.current) return; // once, even in React Strict Mode
-    started.current = true;
-    const { reference, studentName, room, monthLabel, receiptUrl } = receipt;
-    saveReceipt({ reference, studentName, room, monthLabel, receiptUrl }); // kept on this phone, no download
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on the success screen
-  }, []);
 
   return (
     <>
@@ -741,7 +883,6 @@ function paidTime(iso: string) {
  */
 function PaidScreen({ paid, onDone }: { paid: PaidResult; onDone: () => void }) {
   const t = useT();
-  const firstReceipt = useSavedReceipts().length <= 1;
   const amount = paid.currency.toUpperCase() === "USD" ? usd(paid.amount) : `${paid.amount.toLocaleString()} ${paid.currency}`;
   const rows: [string, ReactNode][] = [
     [t("Room"), paid.room],
@@ -792,7 +933,6 @@ function PaidScreen({ paid, onDone }: { paid: PaidResult; onDone: () => void }) 
 
       <div className="space-y-2">
         <ReceiptActions receipt={paid} onDone={onDone} />
-        {firstReceipt && <p className="text-xs text-slate-400">{t("Your receipt is kept below, in “My receipts on this phone”. Tap Done to pay for someone else.")}</p>}
       </div>
     </Card>
   );
@@ -831,51 +971,6 @@ function CopyReference({ reference }: { reference: string }) {
       </button>
       <span role="status" className="sr-only">{copied ? t("Copied") : ""}</span>
     </span>
-  );
-}
-
-/** Receipts kept in this browser, newest first. Hidden until there is one. */
-function MyReceipts() {
-  const t = useT();
-  const receipts = useSavedReceipts();
-  if (receipts.length === 0) return null;
-  return (
-    <Card className="space-y-3">
-      <h2 className="text-lg font-bold">{t("My receipts on this phone")}</h2>
-      <ul className="divide-y divide-slate-100">
-        {receipts.map((r) => (
-          <MyReceiptRow key={r.reference} receipt={r} />
-        ))}
-      </ul>
-    </Card>
-  );
-}
-
-function MyReceiptRow({ receipt }: { receipt: SavedReceipt }) {
-  const t = useT();
-  const { status, start, warm } = useDownload(receipt.receiptUrl, `dormpay-receipt-${receipt.reference}`);
-  return (
-    <li className="flex items-center gap-3 py-3">
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold text-slate-900">{t.date(receipt.monthLabel)}</p>
-        <p className="truncate text-sm text-slate-500">
-          {receipt.studentName} · {t("Room {room}", { room: receipt.room })} · <span className="font-mono">{receipt.reference}</span>
-        </p>
-      </div>
-      <button type="button" onClick={() => start()} onTouchStart={warm} className={buttonClass("secondary", "min-h-10 px-3 text-sm")} aria-label={t("Save receipt {reference}", { reference: receipt.reference })}>
-        {status === "downloading" || status === "photos" ? <CheckCircle2 className="size-4 text-emerald-600" aria-hidden /> : <Download className="size-4" aria-hidden />}{" "}
-        {t(status === "tapAgain" ? "Tap again" : "Save")}
-      </button>
-      <button
-        type="button"
-        onClick={() => removeReceipt(receipt.reference)}
-        className="rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-        aria-label={t("Remove receipt {reference} from this phone", { reference: receipt.reference })}
-      >
-        <X className="size-4" aria-hidden />
-      </button>
-      <DownloadToast status={status} what="receipt" />
-    </li>
   );
 }
 

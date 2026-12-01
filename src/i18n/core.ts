@@ -37,8 +37,11 @@ export function isTheme(v: unknown): v is Theme {
   return v === "light" || v === "dark";
 }
 
+/** Browser bar colour (phone status bar, tab strip): the header colour of each theme. */
+export const THEME_COLORS: Record<Theme, string> = { light: "#ffffff", dark: "#0f172b" };
+
 /**
  * Runs in <head> before the page is drawn, so there is no flash of the wrong colours.
  * Without a choice the page is light.
  */
-export const THEME_SCRIPT = `(function(){var d=document.documentElement;function a(){var k=d.getAttribute("data-theme")==="dark";d.classList.toggle("dark",k);d.style.colorScheme=k?"dark":"light";}a();window.__applyTheme=a;})();`;
+export const THEME_SCRIPT = `(function(){var d=document.documentElement;function a(){var k=d.getAttribute("data-theme")==="dark";d.classList.toggle("dark",k);d.style.colorScheme=k?"dark":"light";var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",k?"#0f172b":"#ffffff");}a();window.__applyTheme=a;})();`;

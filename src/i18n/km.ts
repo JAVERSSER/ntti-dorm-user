@@ -26,8 +26,18 @@ export const km: Record<string, string> = {
   "No rooms are set up yet. Please contact the dormitory office.": "មិនទាន់មានបន្ទប់នៅឡើយ។ សូមទាក់ទងការិយាល័យអន្តេវាសិកដ្ឋាន។",
   "Please refresh the page.": "សូមផ្ទុកទំព័រឡើងវិញ។",
   "Month you are paying for": "ខែដែលអ្នកកំពុងបង់",
-  "Paying late for last month? Choose last month. You can do this only in the first days of the month.":
-    "បង់យឺតសម្រាប់ខែមុន? សូមជ្រើសរើសខែមុន។ អ្នកអាចធ្វើបែបនេះបានតែក្នុងថ្ងៃដំបូងៗនៃខែប៉ុណ្ណោះ។",
+  "You are paying for": "អ្នកកំពុងបង់សម្រាប់",
+  "Dormitory fee for {month}": "ថ្លៃអន្តេវាសិកដ្ឋានខែ {month}",
+  "Last day to pay for {month}: {date}": "ថ្ងៃចុងក្រោយសម្រាប់បង់ខែ {month}៖ {date}",
+  "This month": "ខែនេះ",
+  "Next month": "ខែក្រោយ",
+  "Pay until {date}": "បង់បានដល់ {date}",
+  "Opens {date}": "បើកថ្ងៃ {date}",
+  Closed: "បិទ",
+  "Choose the month this payment is for.": "សូមជ្រើសរើសខែដែលការបង់ប្រាក់នេះសម្រាប់។",
+  "Payments are closed right now": "ការបង់ប្រាក់បិទនៅពេលនេះ",
+  "Payment time for {month} has ended ({date}).": "ពេលវេលាបង់ប្រាក់សម្រាប់ខែ {month} បានផុតកំណត់ហើយ ({date})។",
+  "Payments for {month} open on {date}.": "ការបង់ប្រាក់សម្រាប់ខែ {month} បើកនៅថ្ងៃទី {date}។",
   Room: "បន្ទប់",
   "Room {room}": "បន្ទប់ {room}",
   "Choose your room": "ជ្រើសរើសបន្ទប់របស់អ្នក",
@@ -79,22 +89,16 @@ export const km: Record<string, string> = {
   "Thank you, {name}. Your dormitory fee for {month} is paid.": "សូមអរគុណ {name}។ ថ្លៃអន្តេវាសិកដ្ឋានរបស់អ្នកសម្រាប់ខែ {month} បានបង់រួចហើយ។",
   Reference: "លេខយោង",
   Done: "រួចរាល់",
-  "Your receipt is kept below, in “My receipts on this phone”. Tap Done to pay for someone else.": "បង្កាន់ដៃរបស់អ្នកត្រូវបានរក្សាទុកខាងក្រោម ក្នុង «បង្កាន់ដៃរបស់ខ្ញុំនៅលើទូរសព្ទនេះ»។ ចុច «រួចរាល់» ដើម្បីបង់ឱ្យអ្នកផ្សេង។",
   "Your payment receipt": "បង្កាន់ដៃបង់ប្រាក់របស់អ្នក",
-  "My receipts on this phone": "បង្កាន់ដៃរបស់ខ្ញុំនៅលើទូរសព្ទនេះ",
 
   // Saving images
   Save: "រក្សាទុក",
   Saved: "បានរក្សាទុក",
   Downloading: "កំពុងទាញយក",
-  "Tap again": "ចុចម្តងទៀត",
   "Tap again to save": "ចុចម្តងទៀតដើម្បីរក្សាទុក",
   "Save QR to Photos": "រក្សាទុក QR ក្នុងរូបថត",
   "Save QR image": "រក្សាទុករូប QR",
-  "Save receipt to Photos": "រក្សាទុកបង្កាន់ដៃក្នុងរូបថត",
   "Save receipt": "រក្សាទុកបង្កាន់ដៃ",
-  "Save receipt {reference}": "រក្សាទុកបង្កាន់ដៃ {reference}",
-  "Remove receipt {reference} from this phone": "លុបបង្កាន់ដៃ {reference} ចេញពីទូរសព្ទនេះ",
   "QR image saved.": "បានរក្សាទុករូប QR។",
   "Receipt image saved.": "បានរក្សាទុករូបបង្កាន់ដៃ។",
   "Ready — tap the button again, then choose “Save Image”.": "រួចរាល់ — ចុចប៊ូតុងម្តងទៀត រួចជ្រើស “Save Image”។",
@@ -130,4 +134,15 @@ export const km: Record<string, string> = {
   "Payment not accepted by the office": "ការិយាល័យមិនបានទទួលយកការបង់ប្រាក់នេះទេ",
   "The dormitory office did not accept this payment (reference {reference}). Please contact the office about a refund.":
     "ការិយាល័យអន្តេវាសិកដ្ឋានមិនបានទទួលយកការបង់ប្រាក់នេះទេ (លេខយោង {reference})។ សូមទាក់ទងការិយាល័យអំពីការសងប្រាក់វិញ។",
+  Change: "ប្តូរ",
+
+  // Late payment (allowed by the office)
+  "Late payment (only if the office allowed you)": "បង់យឺត (លុះត្រាតែការិយាល័យអនុញ្ញាត)",
+  "Late payment · allowed until {date}": "បង់យឺត · អនុញ្ញាតដល់ {date}",
+  "Choose your room and name exactly as the office has them. Your payment is recorded as late.":
+    "សូមជ្រើសរើសបន្ទប់ និងឈ្មោះ ឲ្យដូចដែលការិយាល័យមាន។ ការបង់ប្រាក់របស់អ្នកនឹងត្រូវកត់ត្រាថាបង់យឺត។",
+  "Choose the month above": "សូមជ្រើសរើសខែខាងលើ",
+  "Late payment not allowed": "មិនបានអនុញ្ញាតឲ្យបង់យឺតទេ",
+  "The dormitory office has not allowed {name} (room {room}) to pay late for {month}. Check that your room and name are the same as the office has them.":
+    "ការិយាល័យអន្តេវាសិកដ្ឋានមិនទាន់អនុញ្ញាតឲ្យ {name} (បន្ទប់ {room}) បង់យឺតសម្រាប់ខែ {month} ទេ។ សូមពិនិត្យថាបន្ទប់ និងឈ្មោះរបស់អ្នក ដូចដែលការិយាល័យមាន។",
 };

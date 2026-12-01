@@ -21,10 +21,6 @@ const nextConfig: NextConfig = {
   },
   // HarfBuzz (Khmer text shaping in generated images) loads its .wasm from its own folder: keep it unbundled.
   serverExternalPackages: ["harfbuzzjs"],
-  experimental: {
-    // Server Action body limit (kept from the screenshot upload; payments now use PayWay KHQR).
-    serverActions: { bodySizeLimit: "6mb" },
-  },
   turbopack: {
     // Standalone app in DormPay/user; never resolve files from the parent folder.
     root: path.join(__dirname),

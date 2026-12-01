@@ -4,22 +4,9 @@ import { useSyncExternalStore } from "react";
 
 /**
  * Things kept silently in this browser's localStorage (no download, no
- * question): the student's past receipts and download counters.
+ * question): download counters and the payment in progress.
  * Every access is wrapped: private mode or a full storage just skips saving.
  */
-
-const RECEIPTS_KEY = "dormpay:receipts";
-/** Keep the latest receipts only; localStorage is small (about 5 MB). */
-const MAX_RECEIPTS = 24;
-
-export type SavedReceipt = {
-  reference: string;
-  studentName: string;
-  room: string;
-  monthLabel: string;
-  receiptUrl: string;
-  savedAt: string;
-};
 
 const listeners = new Set<() => void>();
 
@@ -73,31 +60,15 @@ export function nextDownloadName(base: string): string {
   return count === 0 ? base : `${base}_${count}`;
 }
 
-// ---- Receipts ----------------------------------------------------------
+// ---- Old receipt list ------------------------------------------------
 
-function parseReceipts(raw: string | null): SavedReceipt[] {
+// Phones that used the old "My receipts on this phone" list still hold it: clear it once.
+if (typeof window !== "undefined") {
   try {
-    const list = JSON.parse(raw ?? "[]");
-    return Array.isArray(list) ? (list as SavedReceipt[]) : [];
+    localStorage.removeItem("dormpay:receipts");
   } catch {
-    return [];
+    // private mode: nothing stored anyway
   }
-}
-
-/** Newest first. */
-export function useSavedReceipts(): SavedReceipt[] {
-  return parseReceipts(useStored(RECEIPTS_KEY));
-}
-
-export function saveReceipt(receipt: Omit<SavedReceipt, "savedAt">) {
-  const list = parseReceipts(read(RECEIPTS_KEY)).filter((r) => r.reference !== receipt.reference);
-  list.unshift({ ...receipt, savedAt: new Date().toISOString() });
-  write(RECEIPTS_KEY, JSON.stringify(list.slice(0, MAX_RECEIPTS)));
-}
-
-export function removeReceipt(reference: string) {
-  const list = parseReceipts(read(RECEIPTS_KEY)).filter((r) => r.reference !== reference);
-  write(RECEIPTS_KEY, list.length ? JSON.stringify(list) : null);
 }
 
 // ---- Payment in progress -----------------------------------------------

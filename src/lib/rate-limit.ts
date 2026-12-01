@@ -37,12 +37,15 @@ export function burst(key: string, max: number, windowMs: number): boolean {
   return true;
 }
 
-/** New QRs allowed per IP address in 10 minutes (a shared Wi-Fi may have a few students). */
-const PER_IP_10_MIN = 8;
+/**
+ * New QRs allowed per IP address in 10 minutes. The whole dormitory may share one
+ * Wi-Fi (one public IP), so this must fit every resident paying on the same day.
+ */
+const PER_IP_10_MIN = 300;
 /** New QRs allowed per student and month in one hour. */
 const PER_STUDENT_HOUR = 6;
-/** New QRs allowed for the whole site in one minute (protects the PayWay quota). */
-const SITE_PER_MINUTE = 60;
+/** New QRs allowed for the whole site in one minute (protects the PayWay quota; ~200 residents at once). */
+const SITE_PER_MINUTE = 200;
 
 async function countSince(minutes: number, filter: (q: ReturnType<typeof base>) => ReturnType<typeof base>) {
   const { count, error } = await filter(base().gte("created_at", new Date(Date.now() - minutes * 60_000).toISOString()));

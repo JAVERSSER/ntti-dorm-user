@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Kantumruy_Pro } from "next/font/google";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { BackgroundRefresh } from "@/components/background-refresh";
-import { THEME_SCRIPT } from "@/i18n/core";
+import { THEME_COLORS, THEME_SCRIPT } from "@/i18n/core";
 import { I18nProvider } from "@/i18n/client";
 import { getLang, getTheme } from "@/i18n/server";
 import "./globals.css";
@@ -19,11 +19,16 @@ export const metadata: Metadata = {
   icons: { icon: "/logo.png" },
 };
 
-export const viewport: Viewport = {
-  themeColor: "#1d5ce6",
-  width: "device-width",
-  initialScale: 1,
-};
+export async function generateViewport(): Promise<Viewport> {
+  return {
+    // Browser bar in the same colour as the header, light or dark (the theme toggle updates it too).
+    themeColor: THEME_COLORS[await getTheme()],
+    width: "device-width",
+    initialScale: 1,
+    // Lets the pay bar keep clear of the iPhone home bar (env(safe-area-inset-bottom)).
+    viewportFit: "cover",
+  };
+}
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const [lang, theme] = await Promise.all([getLang(), getTheme()]);

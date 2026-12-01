@@ -22,6 +22,8 @@
 
 html {
   color-scheme: light;
+  /* Same as the body, so the area past the page (overscroll, first paint on reload) matches light / dark. */
+  background-color: var(--color-slate-50);
   -webkit-text-size-adjust: 100%;
 }
 
@@ -192,4 +194,25 @@ html.dark ::after {
 @media (prefers-reduced-motion: reduce) {
   .sheet-select[open],
   .sheet-select[open]::backdrop { animation: none; }
+}
+
+/* The fixed pay bar on the payment form (payment-form.tsx) and its loading placeholder: keep the page's end above it. */
+html.has-pay-bar body {
+  padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
+}
+body:has(.skeleton-pay-bar) {
+  padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
+}
+
+/* Loading skeletons (loading.tsx): only the grey / blue placeholder shapes pulse.
+   Cards, borders and the page background stay solid, the same as the real page,
+   instead of the whole page fading into the background. */
+@keyframes skeleton-pulse {
+  50% { opacity: 0.45; }
+}
+.skeleton :is([class*="bg-slate-100"], [class*="bg-slate-200"], [class*="bg-brand-600/"]) {
+  animation: skeleton-pulse 1.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton * { animation: none !important; }
 }

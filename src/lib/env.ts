@@ -56,8 +56,8 @@ export const env = {
     return process.env.NODE_ENV !== "production" && optional("PAYMENT_TEST_MODE") === "true";
   },
   /**
-   * Local testing of Payment closed days: PAYMENT_TEST_TODAY=2026-12-02 makes
-   * the closed-day check treat that date as "today". Ignored in production.
+   * Local testing of the Payment schedule: PAYMENT_TEST_TODAY=2026-12-02 makes
+   * the schedule treat that date as "today". Ignored in production.
    */
   get paymentTestToday() {
     if (process.env.NODE_ENV === "production") return null;

@@ -40,7 +40,7 @@ export function newTranId(): string {
   return `DP${time}${rand}`; // 20 chars
 }
 
-export type Khqr = { qrString: string; qrImage: string; deeplink: string | null };
+export type Khqr = { qrString: string; deeplink: string | null };
 
 /** Create a one-time KHQR for exactly `amount` (USD) that expires after `lifetimeMinutes`. */
 export async function createKhqr(input: { tranId: string; amount: number; description: string; callbackUrl?: string | null; lifetimeMinutes: number }): Promise<Khqr> {
@@ -70,14 +70,14 @@ export async function createKhqr(input: { tranId: string; amount: number; descri
     b.purchase_type, b.payment_option, b.callback_url, b.return_deeplink, b.currency, b.custom_fields,
     b.return_params, b.payout, b.lifetime, b.qr_image_template,
   );
-  const res = await post<{ qrString?: string; qrImage?: string; abapay_deeplink?: string; status?: { code?: string | number; message?: string } }>(
+  const res = await post<{ qrString?: string; abapay_deeplink?: string; status?: { code?: string | number; message?: string } }>(
     "/api/payment-gateway/v1/payments/generate-qr",
     { ...b, hash },
   );
-  if (!res.qrString || !res.qrImage) {
+  if (!res.qrString) {
     throw new Error(`PayWay generate-qr failed: ${res.status?.code ?? "?"} ${res.status?.message ?? ""}`.trim());
   }
-  return { qrString: res.qrString, qrImage: res.qrImage, deeplink: res.abapay_deeplink ?? null };
+  return { qrString: res.qrString, deeplink: res.abapay_deeplink ?? null };
 }
 
 export type TransactionStatus =

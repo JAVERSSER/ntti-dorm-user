@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "./supabase";
 import { checkTransaction, type TransactionStatus } from "./payway";
-import { payableMonths } from "./options";
+import { monthLabelOf } from "./options";
 import { receiptUrl } from "./receipt";
 
 export type PaidResult = {
@@ -37,11 +37,7 @@ type TxRow = {
 };
 
 function monthLabel(forMonth: string): string {
-  const ym = forMonth.slice(0, 7);
-  const known = payableMonths().find((m) => m.value === ym);
-  if (known) return known.label;
-  const [y, m] = ym.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  return monthLabelOf(forMonth.slice(0, 7));
 }
 
 async function paidResult(tx: TxRow, submissionId: string): Promise<PaymentProgress> {
@@ -122,11 +118,11 @@ export async function syncPayment(tranId: string, opts: { recheckFailed?: boolea
       slip_path: null,
       status: matches ? "approved" : "pending",
       reviewed_at: matches ? now : null,
-      admin_note: opts.simulatePaid
+      admin_note: (opts.simulatePaid
         ? `TEST PAYMENT (simulated, no money received) · ${expected.toFixed(2)} ${tx.currency}`
         : matches
         ? `Paid with ABA PayWay KHQR · ${expected.toFixed(2)} ${tx.currency}${apv}`
-        : `CHECK AMOUNT: PayWay received ${status.amount.toFixed(2)} ${currency}, the fee was ${expected.toFixed(2)} ${tx.currency}${apv}. Approve, or refund and reject.`,
+        : `CHECK AMOUNT: PayWay received ${status.amount.toFixed(2)} ${currency}, the fee was ${expected.toFixed(2)} ${tx.currency}${apv}. Approve, or refund and reject.`),
       // What was really received (a currency the table does not know is noted above, the fee's currency kept here).
       amount: matches ? expected : status.amount,
       currency: currency === "USD" || currency === "KHR" ? currency : tx.currency,
