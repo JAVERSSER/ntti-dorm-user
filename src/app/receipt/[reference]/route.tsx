@@ -1,6 +1,9 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { ImageResponse } from "next/og";
 import { downloadName } from "@/lib/file-name";
 import { loadKhmerFonts } from "@/lib/fonts";
+import { imageText } from "@/lib/khmer-text";
 import { verifyReceipt } from "@/lib/receipt";
 import { db } from "@/lib/supabase";
 
@@ -9,6 +12,27 @@ const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "Ju
 function formatMonth(forMonth: string) {
   const [y, m] = forMonth.split("-").map(Number);
   return `${MONTH_NAMES[m - 1] ?? ""} ${y}`;
+}
+
+const SLATE_50 = "#f8fafc";
+const SLATE_200 = "#e2e8f0";
+const SLATE_500 = "#64748b";
+const SLATE_900 = "#0f172a";
+
+function formatAmount(amount: number, currency: string) {
+  return currency.toUpperCase() === "USD"
+    ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount)
+    : `${amount.toLocaleString("en-US")} ${currency}`;
+}
+
+/** The DormPay logo as a data URL (read once; the receipt still renders without it). */
+let logoUrl: Promise<string | null> | null = null;
+function loadLogo() {
+  logoUrl ??= readFile(path.join(process.cwd(), "public/logo.png")).then(
+    (png) => `data:image/png;base64,${png.toString("base64")}`,
+    () => null,
+  );
+  return logoUrl;
 }
 
 function formatTime(iso: string) {
@@ -40,58 +64,108 @@ export async function GET(request: Request, { params }: { params: Promise<{ refe
   }
   if (!data) return new Response("Not found", { status: 404 });
 
+  // PayWay payments are confirmed on the spot; older screenshot payments wait for the office.
+  const confirmed = data.status === "approved";
+  const amount = data.amount != null ? formatAmount(Number(data.amount), (data.currency as string | null) ?? "USD") : null;
+  const month = formatMonth(String(data.for_month));
   const rows: [string, string][] = [
     ["Student", data.student_name as string],
     ["Room", data.room as string],
-    ["Grade", data.grade as string],
-    ["Student at", data.institution as string],
-    ["Month paid", formatMonth(String(data.for_month))],
-    ...(data.amount != null ? ([["Amount", `${Number(data.amount).toFixed(2)} ${data.currency ?? "USD"}`]] as [string, string][]) : []),
-    [data.paid_at ? "Paid" : "Submitted", formatTime((data.paid_at ?? data.created_at) as string)],
+    ["Month", month],
+    [data.paid_at ? "Date" : "Submitted", formatTime((data.paid_at ?? data.created_at) as string)],
+    ["Reference", data.reference as string],
   ];
-  // PayWay payments are confirmed on the spot; older screenshot payments wait for the office.
-  const confirmed = data.status === "approved";
+  const tone = confirmed
+    ? { solid: "#10b981", soft: "#d1fae5", tint: "#ecfdf5", text: "#065f46" }
+    : { solid: "#f59e0b", soft: "#fef3c7", tint: "#fffbeb", text: "#92400e" };
 
-  const fonts = await loadKhmerFonts();
+  const [fonts, logo, values] = await Promise.all([
+    loadKhmerFonts(),
+    loadLogo(),
+    // Khmer names and rooms are shaped with HarfBuzz (next/og misplaces Khmer subscripts and vowels).
+    Promise.all(rows.map(([, value]) => imageText(value, { size: 32, color: SLATE_900 }))),
+  ]);
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: "#f8fafc", padding: 48, fontFamily: "sans-serif" }}>
-        <div style={{ display: "flex", flexDirection: "column", flex: 1, background: "white", borderRadius: 32, border: "2px solid #e2e8f0", padding: 56 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
-            <div style={{ width: 72, height: 72, borderRadius: 36, background: "#059669", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M5 12.5l4.5 4.5L19 7.5" />
-              </svg>
-            </div>
-            <div style={{ display: "flex", flexDirection: "column" }}>
-              <div style={{ fontSize: 44, fontWeight: 700, color: "#0f172a" }}>{confirmed ? "Payment received" : "Payment submitted"}</div>
-              <div style={{ fontSize: 26, color: "#64748b" }}>DormPay · Dormitory fee receipt</div>
+      // Same look as the "Payment successful" screen: a paper receipt with a torn edge.
+      <div style={{ width: "100%", height: "100%", display: "flex", background: SLATE_50, padding: 56, fontFamily: "sans-serif" }}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            flex: 1,
+            background: "white",
+            backgroundImage: `linear-gradient(to bottom, ${tone.tint}, white 420px)`,
+            borderRadius: 40,
+            border: `2px solid ${SLATE_200}`,
+            padding: "56px 64px",
+            overflow: "hidden",
+          }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- inside a generated image, not the page */}
+          {logo && <img src={logo} width={140} height={140} style={{ borderRadius: 70, flexShrink: 0 }} alt="" />}
+
+          {/* Tick (clock while the office still has to check it) in a soft ring */}
+          <div style={{ marginTop: 28, flexShrink: 0, width: 196, height: 196, borderRadius: 98, background: tone.soft, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <div style={{ width: 150, height: 150, borderRadius: 75, background: tone.solid, display: "flex", alignItems: "center", justifyContent: "center" }}>
+              {confirmed ? (
+                <svg width="76" height="76" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+              ) : (
+                <svg width="76" height="76" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3 2" />
+                </svg>
+              )}
             </div>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: 44, padding: 28, borderRadius: 24, background: "#eff5ff" }}>
-            <div style={{ fontSize: 26, color: "#475569" }}>Reference</div>
-            <div style={{ fontSize: 64, fontWeight: 700, letterSpacing: 6, color: "#1c3f9c" }}>{data.reference as string}</div>
+          <div style={{ display: "flex", flexShrink: 0, marginTop: 36, fontSize: 50, lineHeight: 1.25, fontWeight: 700, color: SLATE_900 }}>
+            {confirmed ? "Payment successful" : "Payment submitted"}
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", marginTop: 36 }}>
-            {rows.map(([label, value]) => (
-              <div key={label} style={{ display: "flex", justifyContent: "space-between", padding: "18px 0", borderBottom: "2px solid #f1f5f9", fontSize: 30 }}>
-                <div style={{ color: "#64748b" }}>{label}</div>
-                <div style={{ color: "#0f172a", fontWeight: 600, maxWidth: 560, textAlign: "right" }}>{value}</div>
+          {/* Status pill */}
+          <div
+            style={{ marginTop: 20, flexShrink: 0, display: "flex", alignItems: "center", gap: 12, padding: "8px 24px", borderRadius: 999, background: tone.soft, color: tone.text, fontSize: 26, lineHeight: 1.3, fontWeight: 700 }}
+          >
+            <div style={{ width: 12, height: 12, borderRadius: 6, background: tone.solid }} />
+            {confirmed ? "Paid" : "Waiting for the office"}
+          </div>
+
+          {amount && <div style={{ display: "flex", flexShrink: 0, marginTop: 36, fontSize: 104, lineHeight: 1.15, fontWeight: 700, letterSpacing: -2, color: SLATE_900 }}>{amount}</div>}
+          <div style={{ display: "flex", flexShrink: 0, marginTop: amount ? 4 : 36, fontSize: 30, lineHeight: 1.3, color: SLATE_500 }}>{`Dormitory fee · ${month}`}</div>
+
+          {/* Torn-receipt edge: half circles cut into both sides, dashes between */}
+          <div style={{ display: "flex", flexShrink: 0, alignItems: "center", width: 1080 - 112 - 4, marginTop: 40 }}>
+            <div style={{ width: 52, height: 52, borderRadius: 26, background: SLATE_50, border: `2px solid ${SLATE_200}`, marginLeft: -26 }} />
+            <div style={{ display: "flex", flex: 1, justifyContent: "space-between", padding: "0 16px" }}>
+              {Array.from({ length: 30 }, (_, i) => (
+                <div key={i} style={{ width: 16, height: 4, borderRadius: 2, background: SLATE_200 }} />
+              ))}
+            </div>
+            <div style={{ width: 52, height: 52, borderRadius: 26, background: SLATE_50, border: `2px solid ${SLATE_200}`, marginRight: -26 }} />
+          </div>
+
+          <div style={{ display: "flex", flexShrink: 0, flexDirection: "column", width: "100%", marginTop: 16 }}>
+            {rows.map(([label], i) => (
+              <div key={label} style={{ display: "flex", justifyContent: "space-between", padding: "18px 0", lineHeight: 1.3, borderTop: i ? "2px solid #f1f5f9" : "none", fontSize: 32 }}>
+                <div style={{ color: SLATE_500 }}>{label}</div>
+                <div style={{ color: SLATE_900, fontWeight: 700, maxWidth: 600, textAlign: "right", letterSpacing: label === "Reference" ? 4 : 0, display: "flex" }}>{values[i]}</div>
               </div>
             ))}
           </div>
 
-          <div style={{ marginTop: "auto", fontSize: 22, color: "#94a3b8", textAlign: "center", display: "flex", justifyContent: "center" }}>
-            {!confirmed ? "Waiting for the dormitory office to check your payment." : data.paid_at ? "Paid with ABA KHQR · confirmed by ABA PayWay." : "Approved by the dormitory office."}
+          <div style={{ marginTop: "auto", fontSize: 24, color: "#94a3b8", display: "flex" }}>
+            {!confirmed ? "The dormitory office will check your payment." : data.paid_at ? "Paid with ABA KHQR · confirmed by ABA PayWay" : "Approved by the dormitory office"}
           </div>
         </div>
       </div>
     ),
     {
       width: 1080,
-      height: 1350,
+      height: 1580,
       fonts,
       headers: {
         "Content-Disposition": `attachment; filename="${downloadName(query.get("name"), `dormpay-receipt-${reference}`)}.png"`,

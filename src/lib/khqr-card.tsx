@@ -4,6 +4,7 @@ import path from "node:path";
 import { ImageResponse } from "next/og";
 import QRCode from "qrcode";
 import { loadCardFonts } from "./fonts";
+import { imageText } from "./khmer-text";
 
 const KHQR_RED = "#E1232E";
 
@@ -61,7 +62,11 @@ export async function khqrCard({ text, amount, currency, headers }: { text: stri
   // "Q" error correction so the logo in the middle never stops it scanning.
   const svg = await QRCode.toString(text, { type: "svg", margin: 0, errorCorrectionLevel: "Q", width: px(QR_SIZE) });
   const qrSrc = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
-  const logoSrc = await loadLogo();
+  const [logoSrc, nameText] = await Promise.all([
+    loadLogo(),
+    // A Khmer merchant name is shaped with HarfBuzz (next/og misplaces Khmer subscripts and vowels).
+    imageText(name, { size: px(30), color: "#374151", align: "start" }),
+  ]);
 
   return new ImageResponse(
     (
@@ -75,7 +80,7 @@ export async function khqrCard({ text, amount, currency, headers }: { text: stri
         </svg>
 
         <div style={{ display: "flex", flexDirection: "column", padding: `${px(30)}px ${px(48)}px 0` }}>
-          <div style={{ fontSize: px(30), fontWeight: 400, fontFamily: "Noto Sans, Noto Sans Khmer", color: "#374151", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</div>
+          <div style={{ fontSize: px(30), fontWeight: 400, fontFamily: "Noto Sans, Noto Sans Khmer", color: "#374151", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "flex" }}>{nameText}</div>
           <div style={{ display: "flex", alignItems: "flex-end", marginTop: px(4) }}>
             <div style={{ fontSize: px(60), fontWeight: 400, fontFamily: "Noto Sans", lineHeight: 1, color: "#111827" }}>{formatAmount(amount, currency)}</div>
             <div style={{ fontSize: px(26), fontWeight: 400, fontFamily: "Noto Sans", color: "#111827", marginLeft: px(8), marginBottom: px(6) }}>{currency}</div>

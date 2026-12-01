@@ -4,7 +4,17 @@ import { checkTransaction, type TransactionStatus } from "./payway";
 import { payableMonths } from "./options";
 import { receiptUrl } from "./receipt";
 
-export type PaidResult = { reference: string; studentName: string; room: string; monthLabel: string; receiptUrl: string };
+export type PaidResult = {
+  reference: string;
+  studentName: string;
+  room: string;
+  monthLabel: string;
+  receiptUrl: string;
+  amount: number;
+  currency: string;
+  /** ISO time the payment was recorded. */
+  paidAt: string;
+};
 
 export type PaymentProgress =
   | { state: "pending"; expiresAt: string }
@@ -35,10 +45,20 @@ function monthLabel(forMonth: string): string {
 }
 
 async function paidResult(tx: TxRow, submissionId: string): Promise<PaymentProgress> {
-  const { data, error } = await db().from("payment_submissions").select("reference").eq("id", submissionId).single();
+  const { data, error } = await db().from("payment_submissions").select("reference, amount, currency, paid_at, created_at").eq("id", submissionId).single();
   if (error || !data) throw error ?? new Error("submission not found");
   const reference = data.reference as string;
-  return { state: "paid", reference, studentName: tx.student_name, room: tx.room, monthLabel: monthLabel(tx.for_month), receiptUrl: receiptUrl(reference) };
+  return {
+    state: "paid",
+    reference,
+    studentName: tx.student_name,
+    room: tx.room,
+    monthLabel: monthLabel(tx.for_month),
+    receiptUrl: receiptUrl(reference),
+    amount: Number(data.amount ?? tx.amount),
+    currency: (data.currency as string | null) ?? tx.currency,
+    paidAt: (data.paid_at ?? data.created_at) as string,
+  };
 }
 
 /**
@@ -64,6 +84,13 @@ export async function syncPayment(tranId: string, opts: { recheckFailed?: boolea
   const status: TransactionStatus = opts.simulatePaid
     ? { state: "paid", amount: Number(tx.amount), currency: tx.currency, apv: "TEST" }
     : await checkTransaction(tranId);
+
+  // Remember when an expired QR was last asked about, so the cleanup knows it was checked
+  // after expiry (an open QR is polled every few seconds, so only expired ones are noted).
+  if (Date.parse(tx.expires_at) < Date.now()) {
+    const noted = await supabase.from("payway_transactions").update({ last_checked_at: new Date().toISOString() }).eq("tran_id", tranId);
+    if (noted.error) console.warn("[payway] last_checked_at", noted.error.message); // column missing before the migration: not fatal
+  }
 
   if (status.state === "pending") {
     if (tx.status === "failed") return { state: "failed", message: NOT_COMPLETED };
@@ -137,6 +164,14 @@ async function paidOrReview(tx: TxRow, submissionId: string): Promise<PaymentPro
       vars: { reference: data.reference as string },
     };
   }
+  if (data.status === "rejected") {
+    return {
+      state: "failed",
+      title: "Payment not accepted by the office",
+      message: "The dormitory office did not accept this payment (reference {reference}). Please contact the office about a refund.",
+      vars: { reference: data.reference as string },
+    };
+  }
   return paidResult(tx, submissionId);
 }
 
@@ -153,6 +188,26 @@ export type StudentMonth = { room: string; studentName: string; forMonth: string
  */
 export function nameKey(name: string): string {
   return name.toLowerCase().split(/\s+/).filter(Boolean).sort().join(" ");
+}
+
+/**
+ * An ABA PayWay payment of this student's for this month that is waiting for the office
+ * (PayWay received a different amount from the fee). While one exists, no new QR is made,
+ * so the student does not pay a second time before the office decides.
+ */
+export async function findWaitingReview(q: StudentMonth): Promise<{ reference: string } | null> {
+  const { data, error } = await db()
+    .from("payment_submissions")
+    .select("reference, student_name")
+    .eq("status", "pending")
+    .not("payway_tran_id", "is", null)
+    .eq("for_month", q.forMonth)
+    .ilike("room", ilikeExact(q.room))
+    .limit(1000);
+  if (error) throw error;
+  const key = nameKey(q.studentName);
+  const hit = data.find((r) => nameKey(r.student_name as string) === key);
+  return hit ? { reference: hit.reference as string } : null;
 }
 
 /** The approved payment this student already has for this month, if any. */

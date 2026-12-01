@@ -1,12 +1,14 @@
 "use client";
 
-import { CheckCircle2, Clock, Download, QrCode, RotateCcw, Smartphone, X } from "lucide-react";
+import { Check, CheckCircle2, Clock, Copy, Download, QrCode, RotateCcw, Smartphone, X } from "lucide-react";
+import Image from "next/image";
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore, useTransition, type FormEvent, type ReactNode } from "react";
 import { Alert, buttonClass, Card, cn, Spinner } from "@/components/ui";
-import { nextDownloadName, removeReceipt, saveReceipt, useSavedReceipts, type SavedReceipt } from "@/lib/local-saves";
+import { nextDownloadName, removeReceipt, saveActivePayment, saveReceipt, useActivePayment, useSavedReceipts, type SavedReceipt } from "@/lib/local-saves";
 import type { PaidResult } from "@/lib/payments";
 import { checkPayment, simulatePayment, startPayment, type StartState } from "./actions";
 import { useT } from "@/i18n/client";
+import { SheetSelect } from "./sheet-select";
 
 type Resident = { room: string; name: string; grade: string; institution: string };
 type Props = {
@@ -16,6 +18,8 @@ type Props = {
   residents: Resident[];
   monthlyFee: number | null;
   months: { value: string; label: string }[];
+  /** Set when an admin closed payments for today. */
+  closed: { date: string; note: string | null } | null;
   /** PAYMENT_TEST_MODE: show the "Simulate payment" button (never in production). */
   testMode?: boolean;
 };
@@ -26,6 +30,8 @@ const OTHER = "__other__";
 
 /** How often the page asks the server whether the QR was paid. */
 const POLL_MS = 3000;
+/** A saved QR is brought back after a reload until this long after it expired. */
+const RESTORE_QR_MS = 60 * 60_000;
 
 function usd(amount: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount);
@@ -39,6 +45,7 @@ export function PaymentForm(props: Props) {
         key={formKey}
         {...props}
         onReset={() => {
+          saveActivePayment(null); // the student tapped Done: forget the finished payment
           // Fresh, empty form for the next student, from the top of the page.
           setFormKey((k) => k + 1);
           window.scrollTo({ top: 0, behavior: "smooth" });
@@ -49,43 +56,41 @@ export function PaymentForm(props: Props) {
   );
 }
 
-function Inner({ rooms, institutions, grades, residents, monthlyFee, months, testMode, onReset }: Props & { onReset: () => void }) {
+function Inner({ rooms, institutions, grades, residents, monthlyFee, months, closed, testMode, onReset }: Props & { onReset: () => void }) {
   const t = useT();
   const [room, setRoom] = useState("");
-  const month = months[0]?.value ?? "";
+  const [month, setMonth] = useState(months[0]?.value ?? "");
+  const monthLabel = months.find((m) => m.value === month)?.label ?? months[0]?.label ?? "";
   const [pickedName, setPickedName] = useState("");
   const [grade, setGrade] = useState("");
   const [institution, setInstitution] = useState("");
   const [state, formAction, starting] = useActionState<StartState, FormData>(startPayment, { status: "idle" });
   const [, startTransition] = useTransition();
   const lastForm = useRef<FormData | null>(null);
-  const [paid, setPaid] = useState<PaidResult | null>(null);
+  const [paidNow, setPaidNow] = useState<PaidResult | null>(null);
+  // Survives the tab being reloaded while the student is in their banking app.
+  const active = useActivePayment<QrState, PaidResult>();
 
-  if (paid) {
-    return (
-      <Card className="space-y-4 text-center" data-no-refresh>
-        <CheckCircle2 className="mx-auto size-14 text-emerald-600" aria-hidden />
-        <div>
-          <h2 className="text-xl font-bold">{t("Payment received")}</h2>
-          <p className="mt-1 text-slate-600">
-            {t("Thank you, {name}. Your dormitory fee for {month} is paid.", { name: paid.studentName, month: t.date(paid.monthLabel) })}
-          </p>
-        </div>
-        <p className="rounded-xl bg-slate-50 py-3 text-sm text-slate-600">
-          {t("Reference")} <span className="ml-1 font-mono text-lg font-bold tracking-wider text-slate-900">{paid.reference}</span>
-        </p>
-        <ReceiptSaver receipt={paid} />
-        <div className="space-y-2">
-          <button type="button" onClick={onReset} className={buttonClass("primary", "w-full")}>
-            <CheckCircle2 className="size-5" aria-hidden /> {t("Done")}
-          </button>
-          <p className="text-xs text-slate-500">{t("Your receipt is kept below, in “My receipts on this phone”. Tap Done to pay for someone else.")}</p>
-        </div>
-      </Card>
-    );
+  useEffect(() => {
+    if (state.status === "qr") saveActivePayment<QrState, PaidResult>({ kind: "qr", qr: state });
+  }, [state]);
+
+  // A QR left from long ago (closed tab, another day) is not brought back.
+  const staleQr = active?.kind === "qr" ? active.qr.expiresAt : null;
+  useEffect(() => {
+    if (staleQr && Date.parse(staleQr) < Date.now() - RESTORE_QR_MS) saveActivePayment(null);
+  }, [staleQr]);
+
+  function setPaid(result: PaidResult) {
+    setPaidNow(result);
+    saveActivePayment<QrState, PaidResult>({ kind: "paid", paid: result }); // stays until "Done"
   }
 
-  const qr = state.status === "qr" ? state : null;
+  const paid = paidNow ?? (active?.kind === "paid" ? active.paid : null);
+  if (paid) return <PaidScreen paid={paid} onDone={onReset} />;
+
+  const restoredQr = state.status === "idle" && active?.kind === "qr" ? active.qr : null;
+  const qr = state.status === "qr" ? state : restoredQr;
   const errors = state.status === "error" ? (state.fields ?? {}) : {};
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -98,6 +103,7 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, tes
   /** Same details, fresh QR (after the old one expired). */
   function newQr() {
     if (lastForm.current) startTransition(() => formAction(lastForm.current!));
+    else saveActivePayment(null); // restored after a reload: back to the form to fill it again
   }
 
   const noRooms = rooms.length === 0;
@@ -135,32 +141,52 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, tes
           {noRooms && <Alert tone="warning">{t("No rooms are set up yet. Please contact the dormitory office.")}</Alert>}
 
           <input type="hidden" name="month" value={month} />
+          {months.length > 1 && (
+            <fieldset className="space-y-1.5">
+              <legend className="block text-sm font-semibold text-slate-800">{t("Month you are paying for")}</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {months.map((m) => (
+                  <button
+                    key={m.value}
+                    type="button"
+                    aria-pressed={month === m.value}
+                    onClick={() => setMonth(m.value)}
+                    className={cn(
+                      "rounded-xl border px-3 py-2.5 text-sm font-semibold",
+                      month === m.value ? "border-brand-600 bg-brand-50 text-brand-700" : "border-slate-300 bg-white text-slate-700",
+                    )}
+                  >
+                    {t.date(m.label)}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-slate-500">{t("Paying late for last month? Choose last month. You can do this only in the first days of the month.")}</p>
+            </fieldset>
+          )}
           {errors.month && <Alert tone="error">{t(errors.month)} {t("Please refresh the page.")}</Alert>}
-          <SelectField id="room" label={t("Room")} options={rooms} placeholder={t("Choose your room")} error={errors.room && t(errors.room)} value={room} onChange={onRoom} />
+          <div className="space-y-1.5">
+            <label htmlFor="room" className="block text-sm font-semibold text-slate-800">{t("Room")}</label>
+            <SheetSelect id="room" name="room" label={t("Room")} placeholder={t("Choose your room")} options={rooms} value={room} onChange={onRoom} error={errors.room && t(errors.room)} />
+            <FieldError id="room" error={errors.room && t(errors.room)} />
+          </div>
           <div className="space-y-1.5">
             <label htmlFor={roomResidents.length ? "student_pick" : "student_name"} className="block text-sm font-semibold text-slate-800">
               {t("Student name")}
             </label>
             {roomResidents.length > 0 && (
-              <select
+              <SheetSelect
                 id="student_pick"
                 name={pickedName === OTHER ? undefined : "student_name"}
-                required
+                label={t("Student name")}
+                placeholder={t("Choose your name")}
+                options={[
+                  ...roomResidents.map((r) => r.name),
+                  { value: OTHER, label: t("My name is not in the list"), pinned: true },
+                ]}
                 value={pickedName}
-                onChange={(e) => onName(e.target.value)}
-                aria-invalid={Boolean(errors.student_name)}
-                className={inputClass(errors.student_name)}
-              >
-                <option value="" disabled>
-                  {t("Choose your name")}
-                </option>
-                {roomResidents.map((r) => (
-                  <option key={r.name} value={r.name}>
-                    {r.name}
-                  </option>
-                ))}
-                <option value={OTHER}>{t("My name is not in the list")}</option>
-              </select>
+                onChange={onName}
+                error={errors.student_name && t(errors.student_name)}
+              />
             )}
             {typing && (
               // A one-line box that wraps long names onto new lines and grows; Enter still submits.
@@ -211,16 +237,20 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, tes
 
         <Card className="space-y-4">
           <StepTitle n={2}>{t("Pay with KHQR")}</StepTitle>
-          {noFee ? (
+          {closed ? (
+            <Alert tone="warning" title={t("Payments are closed today")}>
+              {closed.note ?? t("Payments are closed today. Please come back and pay on another day.")}
+            </Alert>
+          ) : noFee ? (
             <Alert tone="warning">{t("The dormitory fee is not set yet. Please contact the dormitory office.")}</Alert>
           ) : (
             <div className="flex items-baseline justify-between rounded-xl bg-slate-50 px-4 py-3">
-              <span className="text-sm text-slate-600">{t("Dormitory fee · {month}", { month: t.date(months[0]?.label ?? "") })}</span>
+              <span className="text-sm text-slate-600">{t("Dormitory fee · {month}", { month: t.date(monthLabel) })}</span>
               <span className="text-2xl font-bold text-slate-900">{usd(monthlyFee)}</span>
             </div>
           )}
           <p className="text-sm text-slate-600">{t("You will get a QR for this exact amount. Pay it with ABA Mobile or any KHQR banking app — your payment is confirmed automatically.")}</p>
-          <button type="submit" disabled={starting || noRooms || noFee} className={buttonClass("primary", "w-full")}>
+          <button type="submit" disabled={starting || noRooms || noFee || !!closed} className={buttonClass("primary", "w-full")}>
             {starting ? (
               <>
                 <Spinner label={t("Creating QR")} /> {t("Creating QR…")}
@@ -516,11 +546,10 @@ function useDownload(url: string, fileBase: string, { prefetch = false } = {}) {
     }
   }
 
-  /** `auto`: started by the page, not a tap — iPhone then only gets the image ready. */
-  function start({ auto = false }: { auto?: boolean } = {}) {
+  /** Save the image (after a tap): share menu on iPhone, a file download elsewhere. */
+  function start() {
     if (isIOS()) {
-      if (auto) load().catch(() => {});
-      else void shareToPhotos();
+      void shareToPhotos();
       return;
     }
     startDownload(url, nextDownloadName(fileBase));
@@ -657,35 +686,151 @@ function ScanFrame({ url, className }: { url: string; className?: string | false
 }
 
 /**
- * Receipt image on the success screen. As soon as the payment is submitted it
- * is kept in the browser (My receipts). Android also downloads it right away;
- * iPhone needs one tap on the button (Apple only opens the save menu after a tap).
+ * Buttons of the success screen: "Save receipt" (left) and "Done" (right).
+ * As soon as the payment is confirmed the receipt is kept in the browser
+ * (My receipts). Nothing downloads on its own: the student taps "Save receipt"
+ * (on iPhone the image is fetched ahead, so the share menu opens on that tap).
+ * Where saving is blocked (in-app browsers), the receipt image is shown so it
+ * can be pressed and held instead.
  */
-function ReceiptSaver({ receipt }: { receipt: Omit<SavedReceipt, "savedAt"> }) {
+function ReceiptActions({ receipt, onDone }: { receipt: Omit<SavedReceipt, "savedAt">; onDone: () => void }) {
   const { status, start, warm } = useDownload(receipt.receiptUrl, `dormpay-receipt-${receipt.reference}`, { prefetch: true });
   const t = useT();
   const label = useIosLabel(t("Save receipt to Photos"), t("Save receipt"));
   const started = useRef(false);
+  const [showImage, setShowImage] = useState(false);
+  if (status === "hint" && !showImage) setShowImage(true); // stays once needed
 
   useEffect(() => {
     if (started.current) return; // once, even in React Strict Mode
     started.current = true;
-    saveReceipt(receipt);
-    start({ auto: true }); // Android: downloads now. iPhone: gets it ready for the button.
+    const { reference, studentName, room, monthLabel, receiptUrl } = receipt;
+    saveReceipt({ reference, studentName, room, monthLabel, receiptUrl }); // kept on this phone, no download
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on the success screen
   }, []);
 
   return (
     <>
-      {/* eslint-disable-next-line @next/next/no-img-element -- generated receipt PNG */}
-      <img
-        src={receipt.receiptUrl}
-        alt={t("Your payment receipt")}
-        className={cn("mx-auto w-full max-w-60 rounded-xl border border-slate-200 transition-shadow [-webkit-touch-callout:default]", highlightClass(status))}
-      />
-      <DownloadButton status={status} onClick={() => start()} onTouchStart={warm} label={label} />
+      {showImage && (
+        // eslint-disable-next-line @next/next/no-img-element -- generated receipt PNG
+        <img
+          src={receipt.receiptUrl}
+          alt={t("Your payment receipt")}
+          className={cn("mx-auto w-full max-w-60 rounded-xl border border-slate-200 transition-shadow [-webkit-touch-callout:default]", highlightClass(status))}
+        />
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <DownloadButton status={status} onClick={() => start()} onTouchStart={warm} label={label} primary />
+        <button type="button" onClick={onDone} className={buttonClass("secondary", "w-full")}>
+          <CheckCircle2 className="size-5" aria-hidden /> {t("Done")}
+        </button>
+      </div>
       <DownloadToast status={status} what="receipt" />
     </>
+  );
+}
+
+function paidTime(iso: string) {
+  return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Phnom_Penh" }).format(new Date(iso));
+}
+
+/**
+ * Success screen, styled like a paper receipt: tick and "Paid" first (quick and
+ * reassuring), the amount, then the details a student may need as proof, with
+ * a copy button on the reference so it can be pasted to the office.
+ */
+function PaidScreen({ paid, onDone }: { paid: PaidResult; onDone: () => void }) {
+  const t = useT();
+  const firstReceipt = useSavedReceipts().length <= 1;
+  const amount = paid.currency.toUpperCase() === "USD" ? usd(paid.amount) : `${paid.amount.toLocaleString()} ${paid.currency}`;
+  const rows: [string, ReactNode][] = [
+    [t("Room"), paid.room],
+    [t("Month"), t.date(paid.monthLabel)],
+    [t("Date"), t.date(paidTime(paid.paidAt))],
+    [t("Reference"), <CopyReference key="ref" reference={paid.reference} />],
+  ];
+  return (
+    <Card className="relative space-y-5 overflow-hidden text-center" data-no-refresh>
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-linear-to-b from-emerald-50 to-transparent" aria-hidden />
+
+      <div className="relative space-y-4">
+        <Image src="/logo.png" alt="" unoptimized width={64} height={64} className="mx-auto size-16 rounded-full bg-white shadow-sm ring-1 ring-slate-200" />
+        <div className="relative mx-auto size-20">
+          <span className="absolute inset-0 animate-ring rounded-full bg-emerald-400/40" aria-hidden />
+          <span className="relative flex size-20 animate-pop items-center justify-center rounded-full bg-emerald-500 shadow-lg shadow-emerald-500/30">
+            <Check className="size-10 text-white" strokeWidth={3} aria-hidden />
+          </span>
+        </div>
+        <div className="space-y-2">
+          <h2 className="text-xl font-bold">{t("Payment successful")}</h2>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+            <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden /> {t("Paid")}
+          </span>
+        </div>
+      </div>
+
+      <div className="relative">
+        <p className="text-4xl font-bold tracking-tight text-slate-900">{amount}</p>
+        <p className="mt-1 text-sm text-slate-500">{t("Dormitory fee · {month}", { month: t.date(paid.monthLabel) })}</p>
+      </div>
+
+      {/* Torn-receipt edge */}
+      <div className="relative -mx-5 flex items-center sm:-mx-6" aria-hidden>
+        <span className="-ml-3 size-6 rounded-full border border-slate-200 bg-slate-50" />
+        <span className="flex-1 border-t-2 border-dashed border-slate-200" />
+        <span className="-mr-3 size-6 rounded-full border border-slate-200 bg-slate-50" />
+      </div>
+
+      <dl className="divide-y divide-slate-100 text-left text-sm">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex items-center justify-between gap-4 py-2.5">
+            <dt className="text-slate-500">{label}</dt>
+            <dd className="min-w-0 truncate text-right font-medium text-slate-900">{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="space-y-2">
+        <ReceiptActions receipt={paid} onDone={onDone} />
+        {firstReceipt && <p className="text-xs text-slate-400">{t("Your receipt is kept below, in “My receipts on this phone”. Tap Done to pay for someone else.")}</p>}
+      </div>
+    </Card>
+  );
+}
+
+/** Reference number with a button that copies it (to paste in a chat with the office). */
+function CopyReference({ reference }: { reference: string }) {
+  const t = useT();
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const id = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(id);
+  }, [copied]);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(reference);
+      setCopied(true);
+    } catch {
+      return; // clipboard blocked: the reference is still on screen to read
+    }
+  }
+
+  return (
+    <span className="inline-flex items-center gap-1">
+      <span className="font-mono font-bold tracking-wider">{reference}</span>
+      <button
+        type="button"
+        onClick={copy}
+        className="-my-1 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+        aria-label={t(copied ? "Copied" : "Copy reference")}
+        title={t(copied ? "Copied" : "Copy reference")}
+      >
+        {copied ? <Check className="size-4 text-emerald-600" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+      </button>
+      <span role="status" className="sr-only">{copied ? t("Copied") : ""}</span>
+    </span>
   );
 }
 
@@ -785,16 +930,7 @@ function SelectField({
   return (
     <div className="space-y-1.5">
       <label htmlFor={id} className="block text-sm font-semibold text-slate-800">{label}</label>
-      <select id={id} name={id} required value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={Boolean(error)} className={inputClass(error)}>
-        <option value="" disabled>
-          {placeholder}
-        </option>
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
-      </select>
+      <SheetSelect id={id} name={id} label={label} placeholder={placeholder} options={options} value={value} onChange={onChange} error={error} />
       <FieldError id={id} error={error} />
     </div>
   );

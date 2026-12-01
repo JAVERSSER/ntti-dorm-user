@@ -1,12 +1,12 @@
-// Language (Khmer / English) and theme (light / dark / auto) shared by server and browser code.
+// Language (Khmer / English) and theme (light / dark) shared by server and browser code.
 // English text is the key; i18n/km.ts maps it to Khmer. Text without a Khmer entry shows in English.
 
 export type Lang = "en" | "km";
-export type Theme = "light" | "dark" | "auto";
+export type Theme = "light" | "dark";
 export type Vars = Record<string, string | number>;
 
-export const LANG_COOKIE = "lang";
-export const THEME_COOKIE = "theme";
+export const LANG_COOKIE = "student_lang";
+export const THEME_COOKIE = "student_theme";
 /** One year. */
 export const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
@@ -34,12 +34,11 @@ export function makeT(lang: Lang, dict: Record<string, string>): T {
 }
 
 export function isTheme(v: unknown): v is Theme {
-  return v === "light" || v === "dark" || v === "auto";
+  return v === "light" || v === "dark";
 }
 
 /**
  * Runs in <head> before the page is drawn, so there is no flash of the wrong colours.
- * "auto" follows the phone / computer setting and keeps following it while the page is open.
  * Without a choice the page is light.
  */
-export const THEME_SCRIPT = `(function(){var d=document.documentElement,m=window.matchMedia("(prefers-color-scheme: dark)");function a(){var t=d.getAttribute("data-theme");var k=t==="dark"||(t==="auto"&&m.matches);d.classList.toggle("dark",k);d.style.colorScheme=k?"dark":"light";}a();m.addEventListener?m.addEventListener("change",a):m.addListener(a);window.__applyTheme=a;})();`;
+export const THEME_SCRIPT = `(function(){var d=document.documentElement;function a(){var k=d.getAttribute("data-theme")==="dark";d.classList.toggle("dark",k);d.style.colorScheme=k?"dark":"light";}a();window.__applyTheme=a;})();`;

@@ -14,8 +14,13 @@ const nextConfig: NextConfig = {
   // Dev only: let phones on the same Wi-Fi (http://192.168.x.x:3000) load the dev server.
   allowedDevOrigins: ["192.168.*.*"],
   outputFileTracingRoot: path.join(__dirname),
-  // The receipt image reads its Khmer font from disk: ship it with that route.
-  outputFileTracingIncludes: { "/receipt/[reference]": ["./src/assets/fonts/**"] },
+  // The receipt and QR images read their fonts, the logo and HarfBuzz from disk: ship them with those routes.
+  outputFileTracingIncludes: {
+    "/receipt/[reference]": ["./src/assets/fonts/**", "./public/logo.png", "./node_modules/harfbuzzjs/dist/harfbuzz.wasm"],
+    "/qr/[tranId]": ["./src/assets/fonts/**", "./public/logo.png", "./node_modules/harfbuzzjs/dist/harfbuzz.wasm"],
+  },
+  // HarfBuzz (Khmer text shaping in generated images) loads its .wasm from its own folder: keep it unbundled.
+  serverExternalPackages: ["harfbuzzjs"],
   experimental: {
     // Server Action body limit (kept from the screenshot upload; payments now use PayWay KHQR).
     serverActions: { bodySizeLimit: "6mb" },

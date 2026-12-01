@@ -3,12 +3,13 @@
 import { db } from "@/lib/supabase";
 import { env } from "@/lib/env";
 import { payableMonths } from "@/lib/options";
-import { getGrades, getMonthlyFee } from "@/lib/form-data";
+import { getGrades, getMonthlyFee, getPaymentClosure } from "@/lib/form-data";
 import { createKhqr, newTranId } from "@/lib/payway";
 import { getT } from "@/i18n/server";
-import { findOpenQr, findPaidForMonth, ilikeExact, nameKey, rosterName, syncPayment, syncPendingPayments, type PaymentProgress } from "@/lib/payments";
+import { findOpenQr, findPaidForMonth, findWaitingReview, ilikeExact, nameKey, rosterName, syncPayment, syncPendingPayments, type PaymentProgress } from "@/lib/payments";
 import { burst, clientIp, qrQuota } from "@/lib/rate-limit";
 
+const CLOSED_TODAY = "Payments are closed today. Please come back and pay on another day.";
 const TOO_MANY = "Too many payment QRs were made. Please wait a few minutes and try again.";
 
 type Field = "room" | "month" | "student_name" | "grade" | "institution";
@@ -78,10 +79,19 @@ export async function startPayment(_prev: StartState, formData: FormData): Promi
   const ip = await clientIp();
   if (!burst(`start:${ip}`, 10, 60_000)) return { status: "error", message: TOO_MANY };
 
+  // An admin may close payments for today (Settings → Payment closed days).
+  try {
+    const closed = await getPaymentClosure();
+    if (closed) return { status: "error", message: closed.note ?? CLOSED_TODAY };
+  } catch (error) {
+    console.error("[start] closed days", (error as Error).message);
+    return { status: "error", message: "Server error. Please try again in a moment." };
+  }
+
   const supabase = db();
   const [roomRow, instRow, fee] = await Promise.all([
     supabase.from("rooms").select("name").eq("is_active", true).eq("name", room).maybeSingle(),
-    supabase.from("institutions").select("name").eq("is_active", true).eq("name", institution).maybeSingle(),
+    supabase.from("institutions").select("code").eq("is_active", true).eq("code", institution).maybeSingle(),
     getMonthlyFee().catch((e: Error) => (console.error("[start] fee", e.message), undefined)),
   ]);
   if (roomRow.error || instRow.error || fee === undefined) {
@@ -116,6 +126,18 @@ export async function startPayment(_prev: StartState, formData: FormData): Promi
         message: (await getT())(
           "{name} has already paid for {month} (reference {reference}). You do not need to pay again. Contact the dormitory office if this is wrong.",
           { name: studentName, month: (await getT()).date(monthLabel), reference: already.reference },
+        ),
+      };
+    }
+
+    // PayWay received a different amount from them for this month: the office decides first.
+    const waiting = await findWaitingReview(who);
+    if (waiting) {
+      return {
+        status: "error",
+        message: (await getT())(
+          "{name} already paid for {month} (reference {reference}), but the amount is different from the monthly fee. The dormitory office is checking it. Please do not pay again; contact the office if you have questions.",
+          { name: studentName, month: (await getT()).date(monthLabel), reference: waiting.reference },
         ),
       };
     }

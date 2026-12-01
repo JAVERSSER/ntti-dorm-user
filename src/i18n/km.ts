@@ -6,7 +6,6 @@ export const km: Record<string, string> = {
   Theme: "រូបរាង",
   Light: "ភ្លឺ",
   Dark: "ងងឹត",
-  "Auto (follow device)": "ស្វ័យប្រវត្តិ (តាមឧបករណ៍)",
 
   // Page
   "Pay dormitory fee": "បង់ថ្លៃអន្តេវាសិកដ្ឋាន",
@@ -26,9 +25,15 @@ export const km: Record<string, string> = {
   "Your details": "ព័ត៌មានរបស់អ្នក",
   "No rooms are set up yet. Please contact the dormitory office.": "មិនទាន់មានបន្ទប់នៅឡើយ។ សូមទាក់ទងការិយាល័យអន្តេវាសិកដ្ឋាន។",
   "Please refresh the page.": "សូមផ្ទុកទំព័រឡើងវិញ។",
+  "Month you are paying for": "ខែដែលអ្នកកំពុងបង់",
+  "Paying late for last month? Choose last month. You can do this only in the first days of the month.":
+    "បង់យឺតសម្រាប់ខែមុន? សូមជ្រើសរើសខែមុន។ អ្នកអាចធ្វើបែបនេះបានតែក្នុងថ្ងៃដំបូងៗនៃខែប៉ុណ្ណោះ។",
   Room: "បន្ទប់",
   "Room {room}": "បន្ទប់ {room}",
   "Choose your room": "ជ្រើសរើសបន្ទប់របស់អ្នក",
+  Search: "ស្វែងរក",
+  "Nothing matches “{query}”.": "រកមិនឃើញ “{query}” ទេ។",
+  Close: "បិទ",
   "Student name": "ឈ្មោះសិស្ស",
   "Choose your name": "ជ្រើសរើសឈ្មោះរបស់អ្នក",
   "My name is not in the list": "ឈ្មោះខ្ញុំមិនមាននៅក្នុងបញ្ជីទេ",
@@ -41,6 +46,8 @@ export const km: Record<string, string> = {
 
   // Step 2: pay
   "Pay with KHQR": "បង់តាម KHQR",
+  "Payments are closed today": "ថ្ងៃនេះបិទការបង់ប្រាក់",
+  "Payments are closed today. Please come back and pay on another day.": "ថ្ងៃនេះបិទការបង់ប្រាក់។ សូមត្រឡប់មកបង់នៅថ្ងៃផ្សេង។",
   "The dormitory fee is not set yet. Please contact the dormitory office.": "មិនទាន់កំណត់ថ្លៃអន្តេវាសិកដ្ឋាននៅឡើយ។ សូមទាក់ទងការិយាល័យអន្តេវាសិកដ្ឋាន។",
   "Dormitory fee · {month}": "ថ្លៃអន្តេវាសិកដ្ឋាន · {month}",
   "You will get a QR for this exact amount. Pay it with ABA Mobile or any KHQR banking app — your payment is confirmed automatically.":
@@ -63,6 +70,12 @@ export const km: Record<string, string> = {
 
   // Done
   "Payment received": "បានទទួលការបង់ប្រាក់",
+  "Payment successful": "ការបង់ប្រាក់បានជោគជ័យ",
+  Paid: "បានបង់",
+  "Copy reference": "ចម្លងលេខយោង",
+  Copied: "បានចម្លង",
+  Month: "ខែ",
+  Date: "កាលបរិច្ឆេទ",
   "Thank you, {name}. Your dormitory fee for {month} is paid.": "សូមអរគុណ {name}។ ថ្លៃអន្តេវាសិកដ្ឋានរបស់អ្នកសម្រាប់ខែ {month} បានបង់រួចហើយ។",
   Reference: "លេខយោង",
   Done: "រួចរាល់",
@@ -112,4 +125,9 @@ export const km: Record<string, string> = {
   "Payment received: waiting for the office": "បានទទួលការបង់ប្រាក់៖ កំពុងរង់ចាំការិយាល័យពិនិត្យ",
   "We received your payment, but the amount is different from the monthly fee. The dormitory office will check it. Your reference is {reference}.":
     "យើងបានទទួលការបង់ប្រាក់របស់អ្នក ប៉ុន្តែចំនួនទឹកប្រាក់ខុសពីថ្លៃប្រចាំខែ។ ការិយាល័យអន្តេវាសិកដ្ឋាននឹងពិនិត្យ។ លេខយោងរបស់អ្នកគឺ {reference}។",
+  "{name} already paid for {month} (reference {reference}), but the amount is different from the monthly fee. The dormitory office is checking it. Please do not pay again; contact the office if you have questions.":
+    "{name} បានបង់សម្រាប់ខែ {month} រួចហើយ (លេខយោង {reference}) ប៉ុន្តែចំនួនទឹកប្រាក់ខុសពីថ្លៃប្រចាំខែ។ ការិយាល័យអន្តេវាសិកដ្ឋានកំពុងពិនិត្យ។ សូមកុំបង់ម្តងទៀត។ សូមទាក់ទងការិយាល័យ ប្រសិនបើមានសំណួរ។",
+  "Payment not accepted by the office": "ការិយាល័យមិនបានទទួលយកការបង់ប្រាក់នេះទេ",
+  "The dormitory office did not accept this payment (reference {reference}). Please contact the office about a refund.":
+    "ការិយាល័យអន្តេវាសិកដ្ឋានមិនបានទទួលយកការបង់ប្រាក់នេះទេ (លេខយោង {reference})។ សូមទាក់ទងការិយាល័យអំពីការសងប្រាក់វិញ។",
 };

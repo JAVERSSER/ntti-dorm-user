@@ -10,7 +10,7 @@ export const getLang = cache(async (): Promise<Lang> => {
   return chosen === "km" ? "km" : "en";
 });
 
-/** Light, dark, or auto (follow the device); light until the visitor chooses. */
+/** Light or dark; light until the visitor chooses. */
 export async function getTheme(): Promise<Theme> {
   const v = (await cookies()).get(THEME_COOKIE)?.value;
   return isTheme(v) ? v : "light";

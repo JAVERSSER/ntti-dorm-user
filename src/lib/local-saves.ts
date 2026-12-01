@@ -99,3 +99,28 @@ export function removeReceipt(reference: string) {
   const list = parseReceipts(read(RECEIPTS_KEY)).filter((r) => r.reference !== reference);
   write(RECEIPTS_KEY, list.length ? JSON.stringify(list) : null);
 }
+
+// ---- Payment in progress -----------------------------------------------
+
+/**
+ * The QR being paid, or the payment just confirmed, kept until the student
+ * taps "Done". Switching to a banking app often makes the phone reload this
+ * tab; without this the student would come back to an empty form.
+ */
+const ACTIVE_KEY = "dormpay:active";
+
+export type ActivePayment<Qr, Paid> = { kind: "qr"; qr: Qr } | { kind: "paid"; paid: Paid };
+
+export function useActivePayment<Qr, Paid>(): ActivePayment<Qr, Paid> | null {
+  const raw = useStored(ACTIVE_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as ActivePayment<Qr, Paid>;
+  } catch {
+    return null;
+  }
+}
+
+export function saveActivePayment<Qr, Paid>(active: ActivePayment<Qr, Paid> | null) {
+  write(ACTIVE_KEY, active ? JSON.stringify(active) : null);
+}

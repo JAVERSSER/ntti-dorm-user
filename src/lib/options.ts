@@ -7,13 +7,22 @@ const MONTH_NAMES = [
 ];
 
 /**
- * Months a resident may pay for: only the current month (Phnom Penh time).
- * Values are YYYY-MM. Computed on the server and checked again on submit.
+ * For this many days at the start of a month, a resident may still pay for the
+ * previous month (e.g. paying December's fee on 1–3 January).
+ */
+export const LATE_PAY_DAYS = 3;
+
+/**
+ * Months a resident may pay for (Phnom Penh time): the current month and, during
+ * the first LATE_PAY_DAYS days of the month, also the previous month.
+ * The current month comes first (the default). Values are YYYY-MM.
+ * Computed on the server and checked again on submit.
  */
 export function payableMonths(now = new Date()): { value: string; label: string }[] {
-  const ym = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", timeZone: "Asia/Phnom_Penh" }).format(now).slice(0, 7);
-  const [y, m] = ym.split("-").map(Number);
-  return [0].map((ahead) => {
+  const ymd = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Asia/Phnom_Penh" }).format(now);
+  const [y, m, day] = ymd.split("-").map(Number);
+  const offsets = day <= LATE_PAY_DAYS ? [0, -1] : [0];
+  return offsets.map((ahead) => {
     const d = new Date(Date.UTC(y, m - 1 + ahead, 1));
     const yy = d.getUTCFullYear();
     const mm = d.getUTCMonth() + 1;

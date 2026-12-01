@@ -55,6 +55,15 @@ export const env = {
   get paymentTestMode() {
     return process.env.NODE_ENV !== "production" && optional("PAYMENT_TEST_MODE") === "true";
   },
+  /**
+   * Local testing of Payment closed days: PAYMENT_TEST_TODAY=2026-12-02 makes
+   * the closed-day check treat that date as "today". Ignored in production.
+   */
+  get paymentTestToday() {
+    if (process.env.NODE_ENV === "production") return null;
+    const d = optional("PAYMENT_TEST_TODAY");
+    return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
+  },
   get paywayQrLifetimeMinutes() {
     const n = Number(optional("PAYWAY_QR_LIFETIME_MINUTES"));
     return Number.isFinite(n) && n >= 3 ? Math.round(n) : 15;
