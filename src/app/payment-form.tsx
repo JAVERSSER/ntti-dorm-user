@@ -280,7 +280,7 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, cho
         ) : (
           // Fixed to the bottom of the screen, so the student never scrolls to find it.
           // (Hidden with the form while the QR shows.)
-          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(0_0_0/0.06)] backdrop-blur">
+          <div className="pay-bar fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(0_0_0/0.06)] backdrop-blur">
             {!qr && <PayBarSpace />}
             <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">

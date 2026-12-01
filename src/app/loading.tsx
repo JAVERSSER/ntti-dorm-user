@@ -74,7 +74,7 @@ export default function Loading() {
       </div>
 
       {/* Same as the fixed pay bar: fee line + amount on the left, the QR button on the right. */}
-      <div className="skeleton-pay-bar fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(0_0_0/0.06)] backdrop-blur">
+      <div className="skeleton-pay-bar pay-bar fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(0_0_0/0.06)] backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
           <div className="min-w-0 flex-1">
             <div className="flex h-4 items-center"><Bone className="h-3 w-40 max-w-full bg-slate-100" /></div>

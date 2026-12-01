@@ -22,8 +22,10 @@
 
 html {
   color-scheme: light;
-  /* Same as the body, so the area past the page (overscroll, first paint on reload) matches light / dark. */
-  background-color: var(--color-slate-50);
+  /* The area past the page edge (pulled past the end on a phone, under a browser's bottom
+     toolbar): the same colour as the header and footer, so no grey strip shows below the
+     contact. The body keeps the grey page background. Follows light / dark. */
+  background-color: var(--color-surface);
   -webkit-text-size-adjust: 100%;
 }
 
@@ -282,6 +284,20 @@ html.dark ::after {
 @media (prefers-reduced-motion: reduce) {
   .sheet-overlay,
   .sheet-panel { -webkit-animation: none; animation: none; }
+}
+
+/* The pay bar reaches all the way down: its background carries on below it (off screen),
+   so pulling past the end of the page on a phone or the gap under a browser's bottom
+   toolbar shows white under it, not the page. (It is fixed, so this adds no scrolling.) */
+.pay-bar::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 100vh;
+  background-color: var(--color-surface);
+  pointer-events: none;
 }
 
 /* The fixed pay bar on the payment form (payment-form.tsx) and its loading placeholder: keep the page's end above it.
