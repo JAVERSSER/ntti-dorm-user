@@ -286,7 +286,7 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, cho
               <div className="min-w-0 flex-1">
                 {/* Wraps instead of being cut off ("…") on narrow phones. */}
                 <p className="text-xs leading-snug break-words text-slate-500">
-                  {monthLabel ? t("Dormitory fee · {month}", { month: t.date(monthLabel) }) : t("Choose the month above")}
+                  {monthLabel ? t("Dormitory fee") : t("Choose the month above")}
                 </p>
                 <p className="text-xl font-bold leading-tight text-slate-900">{usd(monthlyFee)}</p>
               </div>
@@ -919,7 +919,7 @@ function PaidScreen({ paid, onDone }: { paid: PaidResult; onDone: () => void }) 
 
       <div className="relative">
         <p className="text-4xl font-bold tracking-tight text-slate-900">{amount}</p>
-        <p className="mt-1 text-sm text-slate-500">{t("Dormitory fee · {month}", { month: t.date(paid.monthLabel) })}</p>
+        <p className="mt-1 text-sm text-slate-500">{t("Dormitory fee")}</p>
       </div>
 
       {/* Torn-receipt edge */}

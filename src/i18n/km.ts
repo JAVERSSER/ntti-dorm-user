@@ -59,7 +59,7 @@ export const km: Record<string, string> = {
   "Payments are closed today": "ថ្ងៃនេះបិទការបង់ប្រាក់",
   "Payments are closed today. Please come back and pay on another day.": "ថ្ងៃនេះបិទការបង់ប្រាក់។ សូមត្រឡប់មកបង់នៅថ្ងៃផ្សេង។",
   "The dormitory fee is not set yet. Please contact the dormitory office.": "មិនទាន់កំណត់ថ្លៃអន្តេវាសិកដ្ឋាននៅឡើយ។ សូមទាក់ទងការិយាល័យអន្តេវាសិកដ្ឋាន។",
-  "Dormitory fee · {month}": "ថ្លៃអន្តេវាសិកដ្ឋាន · {month}",
+  "Dormitory fee": "ថ្លៃអន្តេវាសិកដ្ឋាន",
   "You will get a QR for this exact amount. Pay it with ABA Mobile or any KHQR banking app — your payment is confirmed automatically.":
     "អ្នកនឹងទទួលបាន QR សម្រាប់ចំនួននេះពិតប្រាកដ។ បង់តាម ABA Mobile ឬកម្មវិធីធនាគារណាមួយដែលគាំទ្រ KHQR — ការបង់ប្រាក់របស់អ្នកនឹងត្រូវបានបញ្ជាក់ដោយស្វ័យប្រវត្តិ។",
   "Creating QR": "កំពុងបង្កើត QR",

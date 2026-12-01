@@ -149,7 +149,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ refe
           </div>
 
           {amount && <div style={{ display: "flex", flexShrink: 0, marginTop: 36, fontSize: 104, lineHeight: 1.15, fontWeight: 700, letterSpacing: -2, color: SLATE_900 }}>{amount}</div>}
-          <div style={{ display: "flex", flexShrink: 0, marginTop: amount ? 4 : 36, fontSize: 30, lineHeight: 1.3, color: SLATE_500 }}>{`Dormitory fee · ${month}`}</div>
+          <div style={{ display: "flex", flexShrink: 0, marginTop: amount ? 4 : 36, fontSize: 30, lineHeight: 1.3, color: SLATE_500 }}>Dormitory fee</div>
 
           {/* Torn-receipt edge: half circles cut into both sides, dashes between */}
           <div style={{ display: "flex", flexShrink: 0, alignItems: "center", width: 1080 - 112 - 4, marginTop: 40 }}>
