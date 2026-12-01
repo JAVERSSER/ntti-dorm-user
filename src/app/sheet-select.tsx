@@ -2,6 +2,7 @@
 
 import { Check, ChevronDown, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/components/ui";
 import { useT } from "@/i18n/client";
 
@@ -21,9 +22,47 @@ function normalize(s: string) {
 }
 
 /**
+ * Lock the page behind the sheet. `overflow: hidden` on <html> alone is ignored for touch
+ * scrolling by iOS Safari and some Android browsers, so the body is pinned in place
+ * (position: fixed) and the scroll position is put back on close.
+ */
+function lockScroll() {
+  const { body, documentElement: html } = document;
+  const y = window.scrollY || html.scrollTop || 0;
+  const before = {
+    htmlOverflow: html.style.overflow,
+    position: body.style.position,
+    top: body.style.top,
+    left: body.style.left,
+    right: body.style.right,
+    width: body.style.width,
+  };
+  html.style.overflow = "hidden";
+  body.style.position = "fixed";
+  body.style.top = `-${y}px`;
+  body.style.left = "0";
+  body.style.right = "0";
+  body.style.width = "100%";
+  return () => {
+    html.style.overflow = before.htmlOverflow;
+    body.style.position = before.position;
+    body.style.top = before.top;
+    body.style.left = before.left;
+    body.style.right = before.right;
+    body.style.width = before.width;
+    window.scrollTo(0, y);
+  };
+}
+
+/**
  * Our select: a field that opens a bottom sheet (a centred box on wider screens)
  * with big rows and, for long lists, a search box, so it is quick to use on a phone.
  * The value is sent with the form through a hidden input named `name` (none if `name` is left out).
+ *
+ * The sheet is a plain fixed overlay rendered into <body> (not a native <dialog>), and its
+ * layout lives in globals.css (.sheet-overlay / .sheet-panel / .sheet-list) with fallbacks,
+ * so it behaves the same in Safari (old and new), Chrome, Samsung Internet, Vivo / Oppo /
+ * Xiaomi browsers and in-app browsers (Telegram, Facebook).
  */
 export function SheetSelect({
   id,
@@ -46,7 +85,8 @@ export function SheetSelect({
   error?: string | null;
 }) {
   const t = useT();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -59,34 +99,62 @@ export function SheetSelect({
   const searchable = regular.length >= SEARCH_FROM;
   const current = all.find((o) => o.value === value);
 
-  // Keep the page behind the sheet from scrolling while it is open.
   useEffect(() => {
     if (!open) return;
-    const html = document.documentElement;
-    const before = html.style.overflow;
-    html.style.overflow = "hidden";
+    const opener = trigger.current;
+    const unlock = lockScroll();
+
+    // Focus the chosen option (not the search box), so the phone keyboard does not
+    // pop up and cover half the list; people who want to search tap the box.
+    const raf = requestAnimationFrame(() => {
+      const chosen = list.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
+      const target = chosen ?? list.current?.querySelector<HTMLButtonElement>("button");
+      if (target) {
+        try {
+          target.focus({ preventScroll: true });
+        } catch {
+          target.focus();
+        }
+        // Scroll only the list (scrollIntoView can also scroll the page in some browsers).
+        const l = list.current;
+        if (l) l.scrollTop = target.offsetTop - l.clientHeight / 2 + target.offsetHeight / 2;
+      }
+    });
+
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape" || e.key === "Esc") {
+        e.preventDefault();
+        setOpen(false);
+        return;
+      }
+      // Keep Tab inside the sheet while it is open.
+      if (e.key === "Tab" && panel.current) {
+        const items = Array.from(panel.current.querySelectorAll<HTMLElement>("button, input")).filter((el) => !el.hasAttribute("disabled"));
+        if (items.length === 0) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    }
+    document.addEventListener("keydown", onKey);
+
     return () => {
-      html.style.overflow = before;
+      cancelAnimationFrame(raf);
+      document.removeEventListener("keydown", onKey);
+      unlock();
+      setQuery("");
+      opener?.focus();
     };
   }, [open]);
 
-  function show() {
-    const d = dialog.current;
-    if (!d || d.open) return;
-    d.showModal();
-    setOpen(true);
-    // Focus the chosen option (not the search box), so the phone keyboard does not
-    // pop up and cover half the list; people who want to search tap the box.
-    requestAnimationFrame(() => {
-      const chosen = list.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
-      const target = chosen ?? list.current?.querySelector<HTMLButtonElement>("button");
-      target?.focus({ preventScroll: true });
-      target?.scrollIntoView({ block: "center" });
-    });
-  }
-
   function close() {
-    dialog.current?.close();
+    setOpen(false);
   }
 
   function pick(next: string) {
@@ -117,49 +185,23 @@ export function SheetSelect({
     );
   }
 
-  return (
-    <>
-      {name && <input type="hidden" name={name} value={value} />}
-      <button
-        type="button"
-        id={id}
-        onClick={show}
-        disabled={all.length === 0}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-describedby={error ? `${id}-error` : undefined}
-        className={cn(
-          "group relative flex min-h-12 w-full items-center rounded-xl border bg-surface py-3 pl-4 pr-12 text-left text-base leading-6 outline-none transition focus-visible:ring-4 [-webkit-tap-highlight-color:transparent] active:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60",
-          error ? "border-red-400 focus-visible:ring-red-100" : "border-slate-300 focus-visible:border-brand-500 focus-visible:ring-brand-100",
-        )}
-      >
-        <span className={cn("truncate", current ? "font-medium text-slate-900" : "text-slate-400")}>{current?.label ?? placeholder}</span>
-        <ChevronDown
-          aria-hidden
-          className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-slate-500 transition group-focus-visible:text-brand-600"
-        />
-      </button>
-
-      <dialog
-        ref={dialog}
+  const sheet = (
+    <div
+      className="sheet-overlay"
+      // A tap on the dimmed area outside the sheet closes it.
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
         aria-labelledby={`${id}-sheet-title`}
-        onClose={() => {
-          setOpen(false);
-          setQuery("");
-        }}
-        // A tap on the dimmed area outside the sheet closes it.
-        onClick={(e) => {
-          if (e.target === e.currentTarget) close();
-        }}
-        className={cn(
-          "sheet-select m-0 flex-col overflow-hidden bg-surface p-0 text-slate-900 shadow-2xl open:flex backdrop:bg-slate-950/50",
-          // Phone: a sheet along the bottom edge. Wider screens: a centred box.
-          "inset-x-0 bottom-0 top-auto max-h-[85dvh] w-full max-w-none rounded-t-3xl",
-          "sm:inset-0 sm:m-auto sm:max-h-[70vh] sm:max-w-md sm:rounded-2xl",
-        )}
+        className="sheet-panel bg-surface text-slate-900 shadow-2xl"
       >
         {/* Drag-handle look, so it reads as a sheet on phones. */}
-        <div aria-hidden className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-slate-300 sm:hidden" />
+        <div aria-hidden className="sheet-handle mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-slate-300" />
 
         <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-2 pt-3 sm:pt-5">
           <h2 id={`${id}-sheet-title`} className="text-lg font-bold">
@@ -202,12 +244,7 @@ export function SheetSelect({
           </div>
         )}
 
-        <ul
-          ref={list}
-          role="listbox"
-          aria-label={label}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-slate-100 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2"
-        >
+        <ul ref={list} role="listbox" aria-label={label} className="sheet-list border-t border-slate-100 px-3 pt-2">
           {shown.map(row)}
           {shown.length === 0 && (
             <li className="px-4 py-10 text-center text-sm text-slate-500">{t("Nothing matches “{query}”.", { query: query.trim() })}</li>
@@ -215,7 +252,35 @@ export function SheetSelect({
           {pinned.length > 0 && <li aria-hidden className="mx-4 my-2 border-t border-slate-200" />}
           {pinned.map(row)}
         </ul>
-      </dialog>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {name && <input type="hidden" name={name} value={value} />}
+      <button
+        ref={trigger}
+        type="button"
+        id={id}
+        onClick={() => setOpen(true)}
+        disabled={all.length === 0}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className={cn(
+          "group relative flex min-h-12 w-full items-center rounded-xl border bg-surface py-3 pl-4 pr-12 text-left text-base leading-6 outline-none transition focus-visible:ring-4 [-webkit-tap-highlight-color:transparent] active:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60",
+          error ? "border-red-400 focus-visible:ring-red-100" : "border-slate-300 focus-visible:border-brand-500 focus-visible:ring-brand-100",
+        )}
+      >
+        <span className={cn("truncate", current ? "font-medium text-slate-900" : "text-slate-400")}>{current?.label ?? placeholder}</span>
+        <ChevronDown
+          aria-hidden
+          className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-slate-500 transition group-focus-visible:text-brand-600"
+        />
+      </button>
+
+      {open && createPortal(sheet, document.body)}
     </>
   );
 }
