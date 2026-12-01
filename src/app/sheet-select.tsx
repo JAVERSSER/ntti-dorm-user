@@ -86,6 +86,7 @@ export function SheetSelect({
 }) {
   const t = useT();
   const trigger = useRef<HTMLButtonElement>(null);
+  const overlay = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const [open, setOpen] = useState(false);
@@ -144,9 +145,25 @@ export function SheetSelect({
     }
     document.addEventListener("keydown", onKey);
 
+    // Fit the overlay to the part of the screen the keyboard leaves free. iPhones put the
+    // keyboard over the page instead of shrinking it, which would hide the sheet's rows.
+    const vv = window.visualViewport;
+    function fit() {
+      const el = overlay.current;
+      if (!vv || !el) return;
+      el.style.top = `${vv.offsetTop}px`;
+      el.style.height = `${vv.height}px`;
+      el.style.bottom = "auto";
+    }
+    fit();
+    vv?.addEventListener("resize", fit);
+    vv?.addEventListener("scroll", fit);
+
     return () => {
       cancelAnimationFrame(raf);
       document.removeEventListener("keydown", onKey);
+      vv?.removeEventListener("resize", fit);
+      vv?.removeEventListener("scroll", fit);
       unlock();
       setQuery("");
       opener?.focus();
@@ -187,6 +204,7 @@ export function SheetSelect({
 
   const sheet = (
     <div
+      ref={overlay}
       className="sheet-overlay"
       // A tap on the dimmed area outside the sheet closes it.
       onClick={(e) => {
@@ -198,7 +216,8 @@ export function SheetSelect({
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${id}-sheet-title`}
-        className="sheet-panel bg-surface text-slate-900 shadow-2xl"
+        // A list with search keeps its full height while typing, instead of shrinking to the few matches.
+        className={cn("sheet-panel bg-surface text-slate-900 shadow-2xl", searchable && "sheet-panel-tall")}
       >
         {/* Drag-handle look, so it reads as a sheet on phones. */}
         <div aria-hidden className="sheet-handle mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-slate-300" />

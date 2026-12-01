@@ -213,6 +213,13 @@ html.dark ::after {
   -webkit-animation: sheet-up 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
   animation: sheet-up 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+/* Lists with a search box: tall from the start and while typing. The % limit keeps it
+   inside the overlay, which sheet-select.tsx shrinks to the space above the keyboard. */
+.sheet-panel-tall {
+  height: 92vh;
+  height: 92dvh;
+  max-height: calc(100% - 1.5rem);
+}
 .sheet-list {
   /* Sized from its rows (not flex: 1 1 0%), so it is never squeezed to one row;
      min-height: 0 lets it shrink and scroll once the panel hits its max-height. */
@@ -241,6 +248,10 @@ html.dark ::after {
     border-radius: 1rem;
     -webkit-animation: sheet-fade 180ms ease-out;
     animation: sheet-fade 180ms ease-out;
+  }
+  .sheet-panel-tall {
+    height: 80vh;
+    max-height: 100%;
   }
   .sheet-handle { display: none; }
 }
