@@ -284,21 +284,28 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, cho
             {!qr && <PayBarSpace />}
             <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs text-slate-500">
+                {/* Wraps instead of being cut off ("…") on narrow phones. */}
+                <p className="text-xs leading-snug break-words text-slate-500">
                   {monthLabel ? t("Dormitory fee · {month}", { month: t.date(monthLabel) }) : t("Choose the month above")}
                 </p>
                 <p className="text-xl font-bold leading-tight text-slate-900">{usd(monthlyFee)}</p>
               </div>
-              <button type="submit" disabled={starting || noRooms} className={buttonClass("primary", "shrink-0 px-4")}>
-                {starting ? (
-                  <>
-                    <Spinner label={t("Creating QR")} /> {t("Creating QR…")}
-                  </>
-                ) : (
-                  <>
+              <button
+                type="submit"
+                disabled={starting || noRooms}
+                aria-busy={starting || undefined}
+                // While creating the QR, stay solid (no see-through 60% opacity).
+                className={buttonClass("primary", cn("shrink-0 px-4", starting && "disabled:cursor-wait disabled:opacity-100"))}
+              >
+                {/* Both labels share one grid cell, so the button keeps one size and never jumps. */}
+                <span className="grid">
+                  <span className={cn("col-start-1 row-start-1 inline-flex items-center justify-center gap-2", starting && "invisible")}>
                     <QrCode className="size-5" aria-hidden /> {t("Get payment QR")}
-                  </>
-                )}
+                  </span>
+                  <span className={cn("col-start-1 row-start-1 inline-flex items-center justify-center gap-2", !starting && "invisible")} aria-hidden={!starting}>
+                    <Spinner label={t("Creating QR")} /> {t("Creating QR…")}
+                  </span>
+                </span>
               </button>
             </div>
           </div>
