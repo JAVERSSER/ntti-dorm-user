@@ -221,8 +221,20 @@ export function SheetSelect({
           <div className="shrink-0 px-5 pb-3">
             <div className="relative">
               <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-slate-400" />
+              {/*
+                No suggestion pop-up from the browser, keyboard or password managers under
+                the box: type="text" (browsers keep a "recent searches" list for type="search"),
+                no name, autocomplete off, and the opt-out attributes the managers read.
+              */}
               <input
-                type="search"
+                type="text"
+                inputMode="search"
+                role="searchbox"
+                autoCapitalize="off"
+                data-1p-ignore
+                data-lpignore="true"
+                data-bwignore
+                data-form-type="other"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => {

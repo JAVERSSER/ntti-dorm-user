@@ -273,11 +273,12 @@ html.dark ::after {
   .sheet-panel { -webkit-animation: none; animation: none; }
 }
 
-/* The fixed pay bar on the payment form (payment-form.tsx) and its loading placeholder: keep the page's end above it. */
-html.has-pay-bar body {
+/* The fixed pay bar on the payment form (payment-form.tsx) and its loading placeholder: keep the page's end above it.
+   The room goes inside the footer, so its white background reaches the pay bar with no empty strip below the contact. */
+html.has-pay-bar .site-footer {
   padding-bottom: calc(6.25rem + env(safe-area-inset-bottom));
 }
-body:has(.skeleton-pay-bar) {
+body:has(.skeleton-pay-bar) .site-footer {
   padding-bottom: calc(6.25rem + env(safe-area-inset-bottom));
 }
 

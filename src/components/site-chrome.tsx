@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Phone } from "lucide-react";
 import { getT } from "@/i18n/server";
 import { PrefsControls } from "@/i18n/prefs";
 
@@ -17,12 +18,24 @@ export function SiteHeader() {
   );
 }
 
+/** The dormitory office's phone number: shown in the footer, and dialled when tapped. */
+const OFFICE_PHONE = { label: "017 370 870", tel: "+85517370870" };
+
 export async function SiteFooter() {
   const t = await getT();
   return (
-    <footer className="mt-auto border-t border-slate-200 bg-surface">
-      <div className="mx-auto max-w-2xl px-4 py-6 text-sm text-slate-500">
-        {t("Need help? Contact the dormitory office.")}
+    <footer className="site-footer mt-auto border-t border-slate-200 bg-surface">
+      <div className="mx-auto max-w-2xl space-y-2 px-4 py-6 text-sm text-slate-500">
+        <p>{t("Need help? Contact the dormitory office.")}</p>
+        <a
+          href={`tel:${OFFICE_PHONE.tel}`}
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl font-semibold text-brand-700 outline-none hover:underline focus-visible:ring-4 focus-visible:ring-brand-100"
+        >
+          <Phone aria-hidden className="size-4" />
+          <span>
+            {t("Phone")}: <span className="tabular-nums">{OFFICE_PHONE.label}</span>
+          </span>
+        </a>
       </div>
     </footer>
   );

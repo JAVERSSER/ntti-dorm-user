@@ -12,6 +12,7 @@ export const km: Record<string, string> = {
   "Fill in your details, then scan your QR to pay. Your payment is confirmed automatically.":
     "បំពេញព័ត៌មានរបស់អ្នក រួចស្កេន QR ដើម្បីបង់។ ការបង់ប្រាក់របស់អ្នកនឹងត្រូវបានបញ្ជាក់ដោយស្វ័យប្រវត្តិ។",
   "Need help? Contact the dormitory office.": "ត្រូវការជំនួយ? សូមទាក់ទងការិយាល័យអន្តេវាសិកដ្ឋាន។",
+  Phone: "ទូរស័ព្ទ",
   "The form is temporarily unavailable": "ទម្រង់នេះមិនអាចប្រើបានបណ្តោះអាសន្ន",
   "Please try again in a few minutes or contact the dormitory office.": "សូមសាកម្តងទៀតក្នុងរយៈពេលពីរបីនាទី ឬទាក់ទងការិយាល័យអន្តេវាសិកដ្ឋាន។",
   "Something went wrong": "មានបញ្ហាកើតឡើង",
