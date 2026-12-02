@@ -21,6 +21,9 @@ export const km: Record<string, string> = {
   "Page not found": "រកមិនឃើញទំព័រ",
   "The page you were looking for doesn’t exist.": "ទំព័រដែលអ្នកកំពុងរកមិនមានទេ។",
   "Go to payment form": "ទៅកាន់ទម្រង់បង់ប្រាក់",
+  "Payment receipt": "បង្កាន់ដៃបង់ប្រាក់",
+  "Receipt {reference}": "បង្កាន់ដៃ {reference}",
+  "Download receipt": "ទាញយកបង្កាន់ដៃ",
 
   // Step 1: details
   "Your details": "ព័ត៌មានរបស់អ្នក",

@@ -615,6 +615,7 @@ function isInAppBrowser() {
 function startDownload(url: string, fileName: string) {
   const href = new URL(url, location.href);
   href.searchParams.set("name", fileName);
+  href.searchParams.set("download", "1"); // /receipt/… shows the image unless asked to download
   const a = document.createElement("a");
   a.href = href.pathname + href.search;
   a.download = "";

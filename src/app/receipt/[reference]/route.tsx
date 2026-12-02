@@ -48,8 +48,8 @@ function formatDay(iso: string) {
 }
 
 /**
- * The payment receipt as a PNG file download (Content-Disposition: attachment),
- * so phones save it instead of opening it — same approach as /qr/[tranId].
+ * The payment receipt as a PNG. Opening the link shows it (Content-Disposition: inline);
+ * with ?download=1 it is a file download, so phones save it instead of opening it.
  */
 export async function GET(request: Request, { params }: { params: Promise<{ reference: string }> }) {
   const { reference } = await params;
@@ -191,7 +191,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ refe
       height: 1660 + Math.max(0, rows.length - 6) * 74,
       fonts,
       headers: {
-        "Content-Disposition": `attachment; filename="${downloadName(query.get("name"), `dormpay-receipt-${reference}`)}.png"`,
+        // Shown in the browser by default, so a pasted or shared link previews on laptops and phones;
+        // ?download=1 (the download buttons) saves it as a file instead.
+        "Content-Disposition": `${query.get("download") === "1" ? "attachment" : "inline"}; filename="${downloadName(query.get("name"), `dormpay-receipt-${reference}`)}.png"`,
         "Cache-Control": "private, no-store",
       },
     },
