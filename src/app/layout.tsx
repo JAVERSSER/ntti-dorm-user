@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Kantumruy_Pro } from "next/font/google";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { BackgroundRefresh } from "@/components/background-refresh";
 import { THEME_COLORS, THEME_SCRIPT } from "@/i18n/core";
+import { LEGACY_POLYFILLS } from "@/lib/legacy-polyfills";
 import { I18nProvider } from "@/i18n/client";
 import { getLang, getTheme } from "@/i18n/server";
 import "./globals.css";
@@ -36,6 +37,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     // The theme script adds class="dark" before the page is drawn, so React must not complain about it.
     <html lang={lang} data-theme={theme} className={`${geistSans.variable} ${geistMono.variable} ${khmer.variable} h-full`} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: LEGACY_POLYFILLS }} />
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col font-sans">
