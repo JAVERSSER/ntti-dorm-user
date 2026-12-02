@@ -377,13 +377,16 @@ function MonthPicker({
                   {selected ? <Check className="size-3.5" strokeWidth={3} /> : !open && <Lock className="size-4" />}
                 </span>
               </span>
-              <span className={cn("mt-0.5 whitespace-nowrap text-base font-bold leading-tight sm:text-lg", open ? "text-slate-900" : "text-slate-400")}>{t.date(m.label)}</span>
+              {/* Small Android phones (320px wide, or bigger text in settings): a smaller size, and the
+                  month may wrap onto two lines instead of running past the card's edge. */}
+              <span className={cn("mt-0.5 wrap-break-word text-[15px] font-bold leading-tight min-[360px]:text-base sm:text-lg", open ? "text-slate-900" : "text-slate-400")}>{t.date(m.label)}</span>
               {open && fee !== null && <span className={cn("mt-1 text-sm font-semibold", selected ? "text-brand-700" : "text-slate-600")}>{usd(fee)}</span>}
 
               <span className="mt-auto pt-3" />
               <span
                 className={cn(
-                  "inline-flex w-fit items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium",
+                  // max-w-full + rounded-xl: one line looks like a pill; with big text it wraps inside the card.
+                  "inline-flex w-fit max-w-full items-center gap-1 rounded-xl px-2 py-0.5 text-[11px] font-medium leading-snug",
                   open ? "bg-emerald-50 text-emerald-700 dark:text-emerald-400" : m.state === "soon" ? "bg-amber-50 text-amber-800 dark:text-amber-300" : "bg-slate-100 text-slate-500",
                 )}
               >
