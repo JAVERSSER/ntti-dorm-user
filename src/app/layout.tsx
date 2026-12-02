@@ -44,7 +44,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <I18nProvider lang={lang} theme={theme}>
           <BackgroundRefresh />
           <SiteHeader />
-          <main id="main" className="mx-auto w-full max-w-2xl flex-1 px-4 py-6 sm:py-10">
+          <main id="main" className="mx-auto w-full max-w-2xl flex-1 px-4 py-4 sm:py-10">
             {children}
           </main>
           <SiteFooter />

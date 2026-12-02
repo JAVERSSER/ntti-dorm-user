@@ -55,7 +55,7 @@ function usd(amount: number) {
 export function PaymentForm(props: Props) {
   const [formKey, setFormKey] = useState(0);
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <Inner
         key={formKey}
         {...props}
@@ -155,7 +155,7 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, cho
       {qr && <PayStep key={qr.tranId} qr={qr} renewing={starting} onNewQr={newQr} onPaid={setPaid} testMode={testMode} />}
 
       {/* Kept mounted (hidden) while the QR shows, so "Create a new QR" can send the same answers again. */}
-      <form onSubmit={onSubmit} noValidate className={cn("space-y-6", qr && "hidden")}>
+      <form onSubmit={onSubmit} noValidate className={cn("space-y-4 sm:space-y-6", qr && "hidden")}>
         {state.status === "error" && (
           <div ref={errorBox} className="scroll-mt-24">
             <Alert tone="error" title={state.title && t(state.title)}>
@@ -165,20 +165,20 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, cho
           </div>
         )}
 
-        <Card className="space-y-4">
+        <Card className="space-y-2.5 sm:space-y-4">
           <StepTitle n={1}>{t("Your details")}</StepTitle>
           {noRooms && <Alert tone="warning">{t("No rooms are set up yet. Please contact the dormitory office.")}</Alert>}
 
           <input type="hidden" name="month" value={month} />
           {choices.length > 0 && <MonthPicker choices={choices} value={month} onChange={setMonth} fee={monthlyFee} closedMessage={closedMessage} />}
           {errors.month && <Alert tone="error">{t(errors.month)} {month && t("Please refresh the page.")}</Alert>}
-          <div className="space-y-1.5">
-            <label htmlFor="room" className="block text-sm font-semibold text-slate-800">{t("Room")}</label>
+          <div className={FIELD_ROW}>
+            <label htmlFor="room" className={FIELD_LABEL}>{t("Room")}</label>
             <SheetSelect id="room" name="room" label={t("Room")} placeholder={t("Choose your room")} options={rooms} value={room} onChange={onRoom} error={errors.room && t(errors.room)} />
             <FieldError id="room" error={errors.room && t(errors.room)} />
           </div>
-          <div className="space-y-1.5">
-            <label htmlFor={roomResidents.length ? "student_pick" : "student_name"} className="block text-sm font-semibold text-slate-800">
+          <div className={FIELD_ROW}>
+            <label htmlFor={roomResidents.length ? "student_pick" : "student_name"} className={FIELD_LABEL}>
               {t("Student name")}
             </label>
             {roomResidents.length > 0 && (
@@ -208,7 +208,7 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, cho
                 autoComplete="name"
                 placeholder={t("e.g. Sok Dara")}
                 aria-invalid={Boolean(errors.student_name)}
-                className={cn(inputClass(errors.student_name), "resize-none overflow-hidden py-3 leading-6")}
+                className={cn(inputClass(errors.student_name), "resize-none overflow-hidden py-2.5 leading-6 sm:py-3")}
                 ref={(el) => {
                   if (el) fitHeight(el);
                 }}
@@ -280,9 +280,11 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, cho
         ) : (
           // Fixed to the bottom of the screen, so the student never scrolls to find it.
           // (Hidden with the form while the QR shows.)
-          <div className="pay-bar fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(0_0_0/0.06)] backdrop-blur">
+          // Solid background, no backdrop blur: blur is very slow on old phones' graphics chips
+          // and made opening a select stutter there.
+          <div className="pay-bar fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(0_0_0/0.06)]">
             {!qr && <PayBarSpace />}
-            <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
+            <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-2 sm:py-3">
               <div className="min-w-0 flex-1">
                 {/* Wraps instead of being cut off ("…") on narrow phones. */}
                 <p className="text-xs leading-snug break-words text-slate-500">
@@ -341,7 +343,8 @@ function MonthPicker({
   const expired = choices.find((c) => c.state === "closed");
   return (
     <fieldset className="space-y-2">
-      <legend className="mb-2 block text-sm font-semibold text-slate-800">{t("Month you are paying for")}</legend>
+      {/* Phones: read out only; "This month" / "Next month" on the cards say it already. */}
+      <legend className="mb-2 block text-sm font-semibold text-slate-800 max-sm:sr-only">{t("Month you are paying for")}</legend>
       <div role="radiogroup" aria-label={t("Month you are paying for")} className="grid grid-cols-2 gap-3">
         {choices.map((m) => {
           const open = m.state === "open";
@@ -355,7 +358,7 @@ function MonthPicker({
               disabled={!open}
               onClick={() => onChange(m.value)}
               className={cn(
-                "flex min-h-28 flex-col rounded-2xl border-2 p-3 text-left transition sm:p-4",
+                "flex flex-col rounded-2xl border-2 p-3 text-left transition sm:min-h-28 sm:p-4",
                 "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-600/25",
                 selected && "border-brand-600 bg-brand-50 shadow-sm dark:bg-brand-600/15",
                 open && !selected && "border-slate-200 bg-surface hover:border-brand-200 active:scale-[0.99]",
@@ -377,12 +380,13 @@ function MonthPicker({
                   {selected ? <Check className="size-3.5" strokeWidth={3} /> : !open && <Lock className="size-4" />}
                 </span>
               </span>
-              {/* Small Android phones (320px wide, or bigger text in settings): a smaller size, and the
-                  month may wrap onto two lines instead of running past the card's edge. */}
-              <span className={cn("mt-0.5 wrap-break-word text-[15px] font-bold leading-tight min-[360px]:text-base sm:text-lg", open ? "text-slate-900" : "text-slate-400")}>{t.date(m.label)}</span>
-              {open && fee !== null && <span className={cn("mt-1 text-sm font-semibold", selected ? "text-brand-700" : "text-slate-600")}>{usd(fee)}</span>}
+              {/* Phones: a smaller size so the month fits on one line; with big text in the phone's
+                  settings it wraps onto two lines instead of running past the card's edge. */}
+              <span className={cn("mt-0.5 wrap-break-word text-sm font-bold leading-tight min-[400px]:text-base sm:text-lg", open ? "text-slate-900" : "text-slate-400")}>{t.date(m.label)}</span>
+              {/* Phones: no fee here, the pay bar at the bottom shows it (keeps the form on one screen). */}
+              {open && fee !== null && <span className={cn("mt-1 hidden text-sm font-semibold sm:block", selected ? "text-brand-700" : "text-slate-600")}>{usd(fee)}</span>}
 
-              <span className="mt-auto pt-3" />
+              <span className="mt-auto pt-2 sm:pt-3" />
               <span
                 className={cn(
                   // max-w-full + rounded-xl: one line looks like a pill; with big text it wraps inside the card.
@@ -425,6 +429,20 @@ function PayBarSpace() {
   useEffect(() => {
     document.documentElement.classList.add("has-pay-bar");
     return () => document.documentElement.classList.remove("has-pay-bar");
+  }, []);
+  return null;
+}
+
+/**
+ * While mounted (QR and receipt screens), the page title and intro are hidden and the
+ * page starts at the top, so the whole card is on one phone screen (globals.css: compact-page).
+ */
+function CompactPage() {
+  useEffect(() => {
+    const html = document.documentElement;
+    html.classList.add("compact-page");
+    window.scrollTo(0, 0);
+    return () => html.classList.remove("compact-page");
   }, []);
   return null;
 }
@@ -505,11 +523,27 @@ function PayStep({ qr, renewing, onNewQr, onPaid, testMode }: { qr: QrState; ren
   const phone = useIsPhone();
 
   return (
-    <Card className="space-y-5" data-no-refresh>
-      <StepTitle n={2}>{t("Scan to pay")}</StepTitle>
+    <Card className="space-y-3 sm:space-y-5" data-no-refresh>
+      <CompactPage />
+      {/* Title with the countdown beside it (one row, so the QR has more room on small phones). */}
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <StepTitle n={2}>{t("Scan to pay")}</StepTitle>
+        {watch.state === "pending" && (
+          <p
+            role="timer"
+            aria-live="off"
+            className={cn(
+              "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium transition-colors sm:text-sm",
+              lastMinute ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700",
+            )}
+          >
+            <Clock className="size-3.5 sm:size-4" aria-hidden /> {t("Expires in {time}", { time: `${mm}:${ss}` })}
+          </p>
+        )}
+      </div>
 
       {/* The amount is on the KHQR card itself; the expired screen has no card, so it shows it here. */}
-      <p className="-mt-2 truncate text-center text-sm text-slate-600">
+      <p className="truncate text-center text-sm text-slate-600">
         {qr.studentName} · {t.date(qr.monthLabel)}
         {watch.state !== "pending" && <> · <span className="font-semibold text-slate-900">{usd(qr.amount)}</span></>}
       </p>
@@ -517,23 +551,13 @@ function PayStep({ qr, renewing, onNewQr, onPaid, testMode }: { qr: QrState; ren
       {watch.state === "pending" ? (
         <>
           <SaveQr url={qr.qrImageUrl} primary={!(phone && qr.deeplink)}>
-            <p className="flex justify-center" role="timer" aria-live="off">
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium transition-colors",
-                  lastMinute ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700",
-                )}
-              >
-                <Clock className="size-4" aria-hidden /> {t("Expires in {time}", { time: `${mm}:${ss}` })}
-              </span>
-            </p>
             {phone && qr.deeplink && (
               <a href={qr.deeplink} className={buttonClass("primary", "w-full")}>
                 <Smartphone className="size-5" aria-hidden /> {t("Pay in ABA Mobile")}
               </a>
             )}
           </SaveQr>
-          <p className="flex items-center justify-center gap-2 text-center text-sm text-slate-500" role="status" aria-live="polite">
+          <p className="flex items-center justify-center gap-2 text-center text-xs text-slate-500 sm:text-sm" role="status" aria-live="polite">
             <Spinner label={t("Waiting for payment")} className="size-4 shrink-0" />
             {t("Scan with any KHQR banking app · this page updates by itself.")}
           </p>
@@ -732,11 +756,11 @@ function highlightClass(status: SaveStatus) {
   return status === "hint" && "animate-pulse ring-4 ring-brand-500 ring-offset-2";
 }
 
-function DownloadButton({ status, onClick, onTouchStart, label, primary }: { status: SaveStatus; onClick: () => void; onTouchStart?: () => void; label: string; primary?: boolean }) {
+function DownloadButton({ status, onClick, onTouchStart, label, primary, className }: { status: SaveStatus; onClick: () => void; onTouchStart?: () => void; label: string; primary?: boolean; className?: string }) {
   const t = useT();
   const done = status === "downloading" || status === "photos";
   return (
-    <button type="button" onClick={onClick} onTouchStart={onTouchStart} className={buttonClass(primary ? "primary" : "secondary", "w-full")}>
+    <button type="button" onClick={onClick} onTouchStart={onTouchStart} className={buttonClass(primary ? "primary" : "secondary", cn("w-full", className))}>
       {done ? (
         <>
           <CheckCircle2 className={cn("size-5", primary ? "text-white" : "text-emerald-600")} aria-hidden /> {t(status === "photos" ? "Saved" : "Downloading")}
@@ -800,11 +824,10 @@ function SaveQr({ url, primary, children }: { url: string; primary?: boolean; ch
 }
 
 /**
- * Width of the KHQR card on screen (3:4). On phones narrower than this it
- * shrinks to fit the card.
- * Change this one value to make the QR bigger or smaller (16rem = 256px).
+ * Width of the KHQR card on screen (3:4): 16rem (256px), smaller on short phone
+ * screens so the whole QR step fits without scrolling. Sizes are in globals.css (.qr-fit).
  */
-const QR_WIDTH = "max-w-[16rem]";
+const QR_WIDTH = "qr-fit";
 
 /**
  * The KHQR card drawn by /qr/[tranId], shown at QR_WIDTH.
@@ -872,9 +895,10 @@ function ReceiptActions({ receipt, onDone }: { receipt: { reference: string; rec
           className={cn("mx-auto w-full max-w-60 rounded-xl border border-slate-200 transition-shadow [-webkit-touch-callout:default]", highlightClass(status))}
         />
       )}
+      {/* Two half-width buttons: less side padding on phones, so "Save receipt" stays on one line. */}
       <div className="grid grid-cols-2 gap-2">
-        <DownloadButton status={status} onClick={() => start()} onTouchStart={warm} label={label} primary />
-        <button type="button" onClick={onDone} className={buttonClass("secondary", "w-full")}>
+        <DownloadButton status={status} onClick={() => start()} onTouchStart={warm} label={label} primary className="max-sm:gap-1.5 max-sm:px-2" />
+        <button type="button" onClick={onDone} className={buttonClass("secondary", "w-full max-sm:gap-1.5 max-sm:px-2")}>
           <CheckCircle2 className="size-5" aria-hidden /> {t("Done")}
         </button>
       </div>
@@ -902,19 +926,21 @@ function PaidScreen({ paid, onDone }: { paid: PaidResult; onDone: () => void }) 
     [t("Reference"), <CopyReference key="ref" reference={paid.reference} />],
   ];
   return (
-    <Card className="relative space-y-5 overflow-hidden text-center" data-no-refresh>
+    // Phones: tighter, so the whole receipt fits on one screen (the header already shows the logo).
+    <Card className="relative space-y-3 overflow-hidden text-center sm:space-y-5" data-no-refresh>
+      <CompactPage />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-linear-to-b from-emerald-50 to-transparent" aria-hidden />
 
-      <div className="relative space-y-4">
-        <Image src="/logo.png" alt="" unoptimized width={64} height={64} className="mx-auto size-16 rounded-full bg-white shadow-sm ring-1 ring-slate-200" />
-        <div className="relative mx-auto size-20">
+      <div className="relative space-y-2 sm:space-y-4">
+        <Image src="/logo.png" alt="" unoptimized width={64} height={64} className="mx-auto hidden size-16 rounded-full bg-white shadow-sm ring-1 ring-slate-200 sm:block" />
+        <div className="relative mx-auto size-14 sm:size-20">
           <span className="absolute inset-0 animate-ring rounded-full bg-emerald-400/40" aria-hidden />
-          <span className="relative flex size-20 animate-pop items-center justify-center rounded-full bg-emerald-500 shadow-lg shadow-emerald-500/30">
-            <Check className="size-10 text-white" strokeWidth={3} aria-hidden />
+          <span className="relative flex size-14 animate-pop items-center justify-center rounded-full bg-emerald-500 shadow-lg shadow-emerald-500/30 sm:size-20">
+            <Check className="size-7 text-white sm:size-10" strokeWidth={3} aria-hidden />
           </span>
         </div>
-        <div className="space-y-2">
-          <h2 className="text-xl font-bold">{t("Payment successful")}</h2>
+        <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 sm:flex-col sm:gap-y-2">
+          <h2 className="text-lg font-bold sm:text-xl">{t("Payment successful")}</h2>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
             <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden /> {t("Paid")}
           </span>
@@ -922,8 +948,8 @@ function PaidScreen({ paid, onDone }: { paid: PaidResult; onDone: () => void }) 
       </div>
 
       <div className="relative">
-        <p className="text-4xl font-bold tracking-tight text-slate-900">{amount}</p>
-        <p className="mt-1 text-sm text-slate-500">{t("Dormitory fee")}</p>
+        <p className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">{amount}</p>
+        <p className="mt-0.5 text-sm text-slate-500 sm:mt-1">{t("Dormitory fee")}</p>
       </div>
 
       {/* Torn-receipt edge */}
@@ -935,7 +961,7 @@ function PaidScreen({ paid, onDone }: { paid: PaidResult; onDone: () => void }) 
 
       <dl className="divide-y divide-slate-100 text-left text-sm">
         {rows.map(([label, value]) => (
-          <div key={label} className="flex items-center justify-between gap-4 py-2.5">
+          <div key={label} className="flex items-center justify-between gap-4 py-1.5 sm:py-2.5">
             <dt className="text-slate-500">{label}</dt>
             <dd className="min-w-0 truncate text-right font-medium text-slate-900">{value}</dd>
           </div>
@@ -993,10 +1019,18 @@ function fitHeight(el: HTMLTextAreaElement) {
 
 function inputClass(error?: string) {
   return cn(
-    "block min-h-12 w-full rounded-xl border bg-surface px-4 text-base outline-none transition placeholder:text-slate-400 focus:ring-4",
+    "block min-h-11 w-full rounded-xl border bg-surface px-3 text-base sm:min-h-12 sm:px-4 outline-none transition placeholder:text-slate-400 focus:ring-4",
     error ? "border-red-400 focus:ring-red-100" : "border-slate-300 focus:border-brand-500 focus:ring-brand-100",
   );
 }
+
+/**
+ * One form field (label + box + error). Phones: label on the left, box on the right, in one
+ * row, so the whole form fits on one screen above the pay bar. Wider screens: label above.
+ */
+const FIELD_ROW =
+  "max-sm:grid max-sm:grid-cols-[5.5rem_minmax(0,1fr)] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1 sm:space-y-1.5";
+const FIELD_LABEL = "block text-sm font-semibold leading-tight text-slate-800 sm:leading-5";
 
 function StepTitle({ n, children }: { n: number; children: ReactNode }) {
   return (
@@ -1010,7 +1044,7 @@ function StepTitle({ n, children }: { n: number; children: ReactNode }) {
 function FieldError({ id, error }: { id: string; error?: string | null }) {
   if (!error) return null;
   return (
-    <p id={`${id}-error`} className="text-sm font-medium text-red-700 dark:text-red-400">
+    <p id={`${id}-error`} className="text-sm font-medium text-red-700 max-sm:col-start-2 dark:text-red-400">
       {error}
     </p>
   );
@@ -1034,8 +1068,8 @@ function SelectField({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-semibold text-slate-800">{label}</label>
+    <div className={FIELD_ROW}>
+      <label htmlFor={id} className={FIELD_LABEL}>{label}</label>
       <SheetSelect id={id} name={id} label={label} placeholder={placeholder} options={options} value={value} onChange={onChange} error={error} />
       <FieldError id={id} error={error} />
     </div>

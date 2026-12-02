@@ -22,8 +22,10 @@ export default async function HomePage() {
   }
 
   return (
-    <div className="space-y-6">
-      <header>
+    <div className="space-y-4 sm:space-y-6">
+      {/* page-intro: hidden on the QR and receipt screens (globals.css). On phones the form starts
+          right away with "1 Your details" so it fits on one screen; screen readers still get the title. */}
+      <header className="page-intro max-sm:sr-only">
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("Pay dormitory fee")}</h1>
         <p className="mt-1.5 text-sm text-slate-600 sm:text-base">{t("Fill in your details, then scan your QR to pay. Your payment is confirmed automatically.")}</p>
       </header>

@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronDown, Search, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/components/ui";
 import { useT } from "@/i18n/client";
@@ -21,12 +21,16 @@ function normalize(s: string) {
   return s.toLowerCase().replace(/[\s\-_./]+/g, "");
 }
 
+/** Unlock waiting for the next frame (see the sheet's cleanup); run at once if a sheet opens first. */
+let pendingUnlock: (() => void) | null = null;
+
 /**
  * Lock the page behind the sheet. `overflow: hidden` on <html> alone is ignored for touch
  * scrolling by iOS Safari and some Android browsers, so the body is pinned in place
  * (position: fixed) and the scroll position is put back on close.
  */
 function lockScroll() {
+  if (pendingUnlock) pendingUnlock();
   const { body, documentElement: html } = document;
   const y = window.scrollY || html.scrollTop || 0;
   const before = {
@@ -100,27 +104,43 @@ export function SheetSelect({
   const searchable = regular.length >= SEARCH_FROM;
   const current = all.find((o) => o.value === value);
 
-  useEffect(() => {
+  // useLayoutEffect, not useEffect: locking the page, sizing the overlay and scrolling the list
+  // all change the layout. Done before the first paint, the browser lays the page out once and
+  // then only slides the sheet up. Done after (useEffect / requestAnimationFrame), old phones had
+  // to re-lay out the whole page in the middle of the slide-up, and the animation stuttered.
+  useLayoutEffect(() => {
     if (!open) return;
     const opener = trigger.current;
     const unlock = lockScroll();
 
-    // Focus the chosen option (not the search box), so the phone keyboard does not
-    // pop up and cover half the list; people who want to search tap the box.
-    const raf = requestAnimationFrame(() => {
-      const chosen = list.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
-      const target = chosen ?? list.current?.querySelector<HTMLButtonElement>("button");
-      if (target) {
-        try {
-          target.focus({ preventScroll: true });
-        } catch {
-          target.focus();
-        }
-        // Scroll only the list (scrollIntoView can also scroll the page in some browsers).
-        const l = list.current;
-        if (l) l.scrollTop = target.offsetTop - l.clientHeight / 2 + target.offsetHeight / 2;
+    // Fit the overlay to the part of the screen the keyboard leaves free. iPhones put the
+    // keyboard over the page instead of shrinking it, which would hide the sheet's rows.
+    const vv = window.visualViewport;
+    function fit() {
+      const el = overlay.current;
+      if (!vv || !el) return;
+      el.style.top = `${vv.offsetTop}px`;
+      el.style.height = `${vv.height}px`;
+      el.style.bottom = "auto";
+    }
+    fit();
+    vv?.addEventListener("resize", fit);
+    vv?.addEventListener("scroll", fit);
+
+    // Scroll only the list (scrollIntoView can also scroll the page in some browsers) so the
+    // chosen option is in the middle, then focus it (not the search box), so the phone keyboard
+    // does not pop up and cover half the list; people who want to search tap the box.
+    const l = list.current;
+    const chosen = l?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
+    const target = chosen ?? l?.querySelector<HTMLButtonElement>("button");
+    if (l && chosen) l.scrollTop = chosen.offsetTop - l.clientHeight / 2 + chosen.offsetHeight / 2;
+    if (target) {
+      try {
+        target.focus({ preventScroll: true });
+      } catch {
+        target.focus();
       }
-    });
+    }
 
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape" || e.key === "Esc") {
@@ -145,28 +165,26 @@ export function SheetSelect({
     }
     document.addEventListener("keydown", onKey);
 
-    // Fit the overlay to the part of the screen the keyboard leaves free. iPhones put the
-    // keyboard over the page instead of shrinking it, which would hide the sheet's rows.
-    const vv = window.visualViewport;
-    function fit() {
-      const el = overlay.current;
-      if (!vv || !el) return;
-      el.style.top = `${vv.offsetTop}px`;
-      el.style.height = `${vv.height}px`;
-      el.style.bottom = "auto";
-    }
-    fit();
-    vv?.addEventListener("resize", fit);
-    vv?.addEventListener("scroll", fit);
-
     return () => {
-      cancelAnimationFrame(raf);
       document.removeEventListener("keydown", onKey);
       vv?.removeEventListener("resize", fit);
       vv?.removeEventListener("scroll", fit);
-      unlock();
       setQuery("");
-      opener?.focus();
+      // Let the sheet disappear first, then put the page back a frame later: on old phones,
+      // doing both in one frame made closing feel slow. (Two requestAnimationFrames: one asked
+      // for during the tap still runs before the sheet's removal is drawn.)
+      const restore = () => {
+        if (pendingUnlock !== restore) return;
+        pendingUnlock = null;
+        unlock();
+        try {
+          opener?.focus({ preventScroll: true });
+        } catch {
+          opener?.focus();
+        }
+      };
+      pendingUnlock = restore;
+      requestAnimationFrame(() => requestAnimationFrame(restore));
     };
   }, [open]);
 
@@ -300,14 +318,14 @@ export function SheetSelect({
         aria-expanded={open}
         aria-describedby={error ? `${id}-error` : undefined}
         className={cn(
-          "group relative flex min-h-12 w-full items-center rounded-xl border bg-surface py-3 pl-4 pr-12 text-left text-base leading-6 outline-none transition focus-visible:ring-4 [-webkit-tap-highlight-color:transparent] active:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60",
+          "group relative flex min-h-11 w-full items-center rounded-xl border bg-surface py-2.5 pl-3 pr-10 text-left sm:min-h-12 sm:py-3 sm:pl-4 sm:pr-12 text-base leading-6 outline-none transition focus-visible:ring-4 [-webkit-tap-highlight-color:transparent] active:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60",
           error ? "border-red-400 focus-visible:ring-red-100" : "border-slate-300 focus-visible:border-brand-500 focus-visible:ring-brand-100",
         )}
       >
         <span className={cn("truncate", current ? "font-medium text-slate-900" : "text-slate-400")}>{current?.label ?? placeholder}</span>
         <ChevronDown
           aria-hidden
-          className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-slate-500 transition group-focus-visible:text-brand-600"
+          className="pointer-events-none absolute right-3 top-1/2 size-5 sm:right-4 -translate-y-1/2 text-slate-500 transition group-focus-visible:text-brand-600"
         />
       </button>
 
