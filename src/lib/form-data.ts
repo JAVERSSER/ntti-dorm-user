@@ -55,6 +55,9 @@ export async function getPaymentSchedule(): Promise<PaymentSchedule> {
 
 
   const closedMessage = (typeof data?.payment_closed_message === "string" && data.payment_closed_message.trim()) || DEFAULT_CLOSED_MESSAGE;
+  // Settings → Payment QR turned off: no month can be paid, so no new QR is made
+  // (the form and startPayment show "Payments are closed"). Missing column = on.
+  if (data?.payment_qr_enabled === false) return { months: [], choices: [], closedMessage, nextOpen: null };
   return { months, choices: monthChoices(today, periods, def), closedMessage, nextOpen: next && { label: next.label, opens: next.opens, note: next.note } };
 }
 
