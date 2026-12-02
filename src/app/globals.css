@@ -196,6 +196,10 @@ html.dark ::after {
   -webkit-justify-content: flex-end;
   justify-content: flex-end;
   background-color: rgba(2, 6, 23, 0.5);
+  /* Phones: the sheet can't be dragged left / right; its list still scrolls up and down. */
+  overflow: hidden;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
   -webkit-tap-highlight-color: transparent;
   -webkit-animation: backdrop-fade 200ms ease-out;
   animation: backdrop-fade 200ms ease-out;
@@ -211,6 +215,7 @@ html.dark ::after {
   -webkit-flex-direction: column;
   flex-direction: column;
   width: 100%;
+  min-width: 0;
   /* vh first for browsers without dvh; dvh keeps it above the toolbar on modern phones. */
   max-height: 85vh;
   max-height: 85dvh;
@@ -239,11 +244,24 @@ html.dark ::after {
   min-height: 0;
   margin: 0;
   list-style: none;
+  min-width: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
+  touch-action: pan-y;
   padding-bottom: 1rem;
   padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+/* Nothing inside the sheet may be wider than it (long option names wrap instead). In the base
+   layer, so a min-w-* class still wins. */
+@layer base {
+  .sheet-panel * {
+    min-width: 0;
+  }
+  .sheet-panel input {
+    max-width: 100%;
+  }
 }
 @media (min-width: 640px) {
   .sheet-overlay {
