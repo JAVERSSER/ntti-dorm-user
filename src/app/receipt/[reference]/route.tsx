@@ -5,25 +5,12 @@ import { downloadName } from "@/lib/file-name";
 import { loadKhmerFonts } from "@/lib/fonts";
 import { imageText } from "@/lib/khmer-text";
 import { verifyReceipt } from "@/lib/receipt";
-import { db } from "@/lib/supabase";
-
-const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
-function formatMonth(forMonth: string) {
-  const [y, m] = forMonth.split("-").map(Number);
-  return `${MONTH_NAMES[m - 1] ?? ""} ${y}`;
-}
+import { loadReceipt } from "@/lib/receipt-data";
 
 const SLATE_50 = "#f8fafc";
 const SLATE_200 = "#e2e8f0";
 const SLATE_500 = "#64748b";
 const SLATE_900 = "#0f172a";
-
-function formatAmount(amount: number, currency: string) {
-  return currency.toUpperCase() === "USD"
-    ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount)
-    : `${amount.toLocaleString("en-US")} ${currency}`;
-}
 
 /** The DormPay logo as a data URL (read once; the receipt still renders without it). */
 let logoUrl: Promise<string | null> | null = null;
@@ -33,18 +20,6 @@ function loadLogo() {
     () => null,
   );
   return logoUrl;
-}
-
-function formatTime(iso: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Asia/Phnom_Penh",
-  }).format(new Date(iso));
-}
-
-function formatDay(iso: string) {
-  return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "Asia/Phnom_Penh" }).format(new Date(iso));
 }
 
 /**
@@ -57,38 +32,16 @@ export async function GET(request: Request, { params }: { params: Promise<{ refe
   const sig = query.get("sig");
   if (!verifyReceipt(reference, sig)) return new Response("Not found", { status: 404 });
 
-  const { data, error } = await db()
-    .from("payment_submissions")
-    // "*": is_cash / is_late exist only after the late and cash payment migrations.
-    .select("*")
-    .eq("reference", reference)
-    .maybeSingle();
-  if (error) {
-    console.error("[receipt]", error.message);
+  let receipt;
+  try {
+    receipt = await loadReceipt(reference);
+  } catch (err) {
+    console.error("[receipt]", err instanceof Error ? err.message : err);
     return new Response("Server error", { status: 500 });
   }
-  if (!data) return new Response("Not found", { status: 404 });
+  if (!receipt) return new Response("Not found", { status: 404 });
+  const { confirmed, isLate, amount, rows, footer } = receipt;
 
-  // PayWay payments are confirmed on the spot; older screenshot payments wait for the office.
-  const confirmed = data.status === "approved";
-  const amount = data.amount != null ? formatAmount(Number(data.amount), (data.currency as string | null) ?? "USD") : null;
-  const month = formatMonth(String(data.for_month));
-  // Added by the office by hand: cash, bank transfer, or other (manual_method; older rows only is_cash).
-  const manual = (data.manual_method as string | null | undefined) ?? (data.is_cash === true ? "cash" : null);
-  const isCash = manual === "cash";
-  const isLate = data.is_late === true;
-  const method = manual === "cash" ? "Cash" : manual === "bank" ? "Bank transfer" : manual === "other" ? "Other" : data.payway_tran_id ? "ABA KHQR" : "Bank transfer";
-  const rows: [string, string][] = [
-    ["Student", data.student_name as string],
-    ["Room", data.room as string],
-    ["Month", month],
-    // Cash is recorded by the day it was received, so no time of day.
-    [data.paid_at ? "Date" : "Submitted", manual ? formatDay(data.paid_at as string) : formatTime((data.paid_at ?? data.created_at) as string)],
-    ["Paid by", isLate ? `${method} · late` : method],
-    // Cash: the office's receipt number (C-2026-0001), given by the database.
-    ...(typeof data.receipt_no === "string" && data.receipt_no ? [["Receipt no.", data.receipt_no] as [string, string]] : []),
-    ["Reference", data.reference as string],
-  ];
   const tone = confirmed
     ? { solid: "#10b981", soft: "#d1fae5", tint: "#ecfdf5", text: "#065f46" }
     : { solid: "#f59e0b", soft: "#fef3c7", tint: "#fffbeb", text: "#92400e" };
@@ -172,15 +125,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ refe
           </div>
 
           <div style={{ marginTop: "auto", fontSize: 24, color: "#94a3b8", display: "flex" }}>
-            {!confirmed
-              ? "The dormitory office will check your payment."
-              : manual
-                ? isCash
-                  ? "Paid in cash · received by the dormitory office"
-                  : "Payment recorded by the dormitory office"
-                : data.payway_tran_id
-                  ? "Paid with ABA KHQR · confirmed by ABA PayWay"
-                  : "Approved by the dormitory office"}
+            {footer}
           </div>
         </div>
       </div>

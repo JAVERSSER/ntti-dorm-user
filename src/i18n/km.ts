@@ -148,4 +148,21 @@ export const km: Record<string, string> = {
   "Late payment not allowed": "មិនបានអនុញ្ញាតឲ្យបង់យឺតទេ",
   "The dormitory office has not allowed {name} (room {room}) to pay late for {month}. Check that your room and name are the same as the office has them.":
     "ការិយាល័យអន្តេវាសិកដ្ឋានមិនទាន់អនុញ្ញាតឲ្យ {name} (បន្ទប់ {room}) បង់យឺតសម្រាប់ខែ {month} ទេ។ សូមពិនិត្យថាបន្ទប់ និងឈ្មោះរបស់អ្នក ដូចដែលការិយាល័យមាន។",
+  // Receipt page (/receipt/[reference]/view)
+  Student: "និស្សិត",
+  "Paid late": "បានបង់យឺត",
+  "Payment submitted": "បានដាក់ស្នើការបង់ប្រាក់",
+  "Waiting for the office": "កំពុងរង់ចាំការិយាល័យ",
+  "Paid by": "បង់តាម",
+  "Receipt no.": "លេខបង្កាន់ដៃ",
+  Submitted: "បានដាក់ស្នើ",
+  Cash: "សាច់ប្រាក់",
+  "Bank transfer": "ផ្ទេរតាមធនាគារ",
+  Other: "ផ្សេងៗ",
+  late: "យឺត",
+  "The dormitory office will check your payment.": "ការិយាល័យអន្តេវាសិកដ្ឋាននឹងពិនិត្យការបង់ប្រាក់របស់អ្នក។",
+  "Paid in cash · received by the dormitory office": "បង់ជាសាច់ប្រាក់ · ទទួលដោយការិយាល័យអន្តេវាសិកដ្ឋាន",
+  "Payment recorded by the dormitory office": "ការបង់ប្រាក់កត់ត្រាដោយការិយាល័យអន្តេវាសិកដ្ឋាន",
+  "Paid with ABA KHQR · confirmed by ABA PayWay": "បង់តាម ABA KHQR · បញ្ជាក់ដោយ ABA PayWay",
+  "Approved by the dormitory office": "អនុម័តដោយការិយាល័យអន្តេវាសិកដ្ឋាន",
 };
