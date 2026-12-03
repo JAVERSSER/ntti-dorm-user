@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Phone } from "lucide-react";
+import { Send } from "lucide-react";
 import { getT } from "@/i18n/server";
 import { PrefsControls } from "@/i18n/prefs";
 
@@ -19,8 +19,8 @@ export function SiteHeader() {
   );
 }
 
-/** The dormitory office's phone number: shown in the footer, and dialled when tapped. */
-const OFFICE_PHONE = { label: "017 370 870", tel: "+85517370870" };
+/** The dormitory office's Telegram contact: shown in the footer, and opened in Telegram when tapped. */
+const OFFICE_TELEGRAM = { label: "088 558 2516", href: "https://t.me/+855885582516" };
 
 export async function SiteFooter() {
   const t = await getT();
@@ -30,11 +30,13 @@ export async function SiteFooter() {
         <p className="flex flex-wrap items-center gap-x-2">
           <span>{t("Need help? Please contact")}</span>
           <a
-            href={`tel:${OFFICE_PHONE.tel}`}
+            href={OFFICE_TELEGRAM.href}
+            target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex min-h-11 items-center gap-2 rounded-xl font-semibold text-brand-700 dark:text-blue-400 outline-none hover:underline focus-visible:ring-4 focus-visible:ring-brand-100"
           >
-            <Phone aria-hidden className="size-4" />
-            <span className="tabular-nums">{OFFICE_PHONE.label}</span>
+            <Send aria-hidden className="size-4" />
+            <span className="tabular-nums">{OFFICE_TELEGRAM.label}</span>
           </a>
         </p>
       </div>
