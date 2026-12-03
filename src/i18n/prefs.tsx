@@ -113,6 +113,8 @@ export function LanguageToggle() {
   );
 }
 
+let fadeTimer = 0;
+
 /** One button: tap to switch between light and dark. The sun and moon swap with a turn. */
 export function ThemeToggle() {
   const t = useT();
@@ -123,8 +125,13 @@ export function ThemeToggle() {
     const next: Theme = dark ? "light" : "dark";
     setTheme(next);
     setCookie(THEME_COOKIE, next);
-    document.documentElement.setAttribute("data-theme", next);
+    const html = document.documentElement;
+    // Fade the colours for a moment (html.theme-fade in globals.css), then back to normal.
+    html.classList.add("theme-fade");
+    html.setAttribute("data-theme", next);
     (window as unknown as { __applyTheme?: () => void }).__applyTheme?.();
+    window.clearTimeout(fadeTimer);
+    fadeTimer = window.setTimeout(() => html.classList.remove("theme-fade"), 300);
   }
 
   const icon = "absolute h-4 w-4 transition-all duration-500 ease-[cubic-bezier(.34,1.4,.64,1)]";

@@ -157,6 +157,56 @@ html.dark ::after {
   --tw-ring-offset-color: var(--color-surface);
 }
 
+/* Dark mode, easier on the eyes:
+   1. Coloured text (600 / 700: links, amounts, "Paid", errors) is too dark to read on a dark
+      page, so it uses the lighter 400 shade. Buttons (bg-*-600) are not touched.
+   2. Black 10% shadows can't be seen on a dark page: they are darker, so cards and pop-ups
+      still stand out. Coloured shadows (shadow-emerald-500/30…) keep their own colour.
+   3. Light <-> Dark fades over 0.2s instead of changing at once (html.theme-fade is set
+      for a moment by ThemeToggle in i18n/prefs.tsx).
+   In Tailwind's layers, so hover colours and the toggle's own animations still win. */
+@layer utilities {
+  :where(html.dark) .text-blue-600, :where(html.dark) .text-blue-700,
+  :where(html.dark) .text-brand-600, :where(html.dark) .text-brand-700 { color: var(--color-blue-400); }
+  :where(html.dark) .text-sky-600, :where(html.dark) .text-sky-700 { color: var(--color-sky-400); }
+  :where(html.dark) .text-indigo-600, :where(html.dark) .text-indigo-700 { color: var(--color-indigo-400); }
+  :where(html.dark) .text-violet-600, :where(html.dark) .text-violet-700 { color: var(--color-violet-400); }
+  :where(html.dark) .text-red-600, :where(html.dark) .text-red-700 { color: var(--color-red-400); }
+  :where(html.dark) .text-rose-600, :where(html.dark) .text-rose-700 { color: var(--color-rose-400); }
+  :where(html.dark) .text-orange-600, :where(html.dark) .text-orange-700 { color: var(--color-orange-400); }
+  :where(html.dark) .text-amber-600, :where(html.dark) .text-amber-700 { color: var(--color-amber-400); }
+  :where(html.dark) .text-green-600, :where(html.dark) .text-green-700 { color: var(--color-green-400); }
+  :where(html.dark) .text-emerald-600, :where(html.dark) .text-emerald-700 { color: var(--color-emerald-400); }
+
+  /* Hover / focus: one step lighter still (300 is a dark tint in dark mode, so its usual value is written here). */
+  :where(html.dark) .hover\:text-blue-600:hover,
+  :where(html.dark) .hover\:text-blue-700:hover { color: oklch(80.9% 0.105 251.813); }
+  :where(html.dark) .hover\:text-red-600:hover { color: oklch(80.8% 0.114 19.571); }
+  :where(html.dark) .group-focus-within\:text-blue-600:is(:where(.group):focus-within *),
+  :where(html.dark) .group-focus-visible\:text-brand-600:is(:where(.group):focus-visible *) { color: var(--color-blue-400); }
+  /* Same shadow shapes as Tailwind, but black 50% instead of 10% (a shadow-*-500/30 colour still wins). */
+  :where(html.dark) .shadow-sm,
+  :where(html.dark) .shadow { --tw-shadow: 0 1px 3px 0 var(--tw-shadow-color, rgb(0 0 0 / 0.5)), 0 1px 2px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.5)); }
+  :where(html.dark) .shadow-md { --tw-shadow: 0 4px 6px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.5)), 0 2px 4px -2px var(--tw-shadow-color, rgb(0 0 0 / 0.5)); }
+  :where(html.dark) .shadow-lg { --tw-shadow: 0 10px 15px -3px var(--tw-shadow-color, rgb(0 0 0 / 0.5)), 0 4px 6px -4px var(--tw-shadow-color, rgb(0 0 0 / 0.5)); }
+  :where(html.dark) .shadow-xl { --tw-shadow: 0 20px 25px -5px var(--tw-shadow-color, rgb(0 0 0 / 0.5)), 0 8px 10px -6px var(--tw-shadow-color, rgb(0 0 0 / 0.5)); }
+  :where(html.dark) .shadow-2xl { --tw-shadow: 0 25px 50px -12px var(--tw-shadow-color, rgb(0 0 0 / 0.7)); }
+}
+
+@layer base {
+  :where(html.theme-fade) *,
+  :where(html.theme-fade) ::before,
+  :where(html.theme-fade) ::after {
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, fill 0.2s ease, stroke 0.2s ease, box-shadow 0.2s ease;
+  }
+  html.theme-fade { transition: background-color 0.2s ease; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(html.theme-fade) *,
+  :where(html.theme-fade) ::before,
+  :where(html.theme-fade) ::after { transition: none; }
+}
+
 /* Success tick on the "Payment successful" screen: animate-pop, animate-ring. */
 @theme {
   --animate-pop: pop 400ms ease-out;
