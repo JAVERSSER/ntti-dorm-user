@@ -4,7 +4,7 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { makeT, type Lang, type T, type Theme } from "./core";
 import { km } from "./km";
 
-const PrefsContext = createContext<{ lang: Lang; theme: Theme }>({ lang: "en", theme: "light" });
+const PrefsContext = createContext<{ lang: Lang; theme: Theme }>({ lang: "km", theme: "light" });
 
 /** Language and saved theme choice, read from cookies by the root layout. */
 export function I18nProvider({ lang, theme, children }: { lang: Lang; theme: Theme; children: ReactNode }) {

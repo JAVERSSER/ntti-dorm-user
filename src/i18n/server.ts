@@ -4,10 +4,10 @@ import { cookies } from "next/headers";
 import { isTheme, LANG_COOKIE, makeT, THEME_COOKIE, type Lang, type T, type Theme } from "./core";
 import { km } from "./km";
 
-/** The visitor's language: their choice (cookie), else English. */
+/** The visitor's language: their choice (cookie), else Khmer. */
 export const getLang = cache(async (): Promise<Lang> => {
   const chosen = (await cookies()).get(LANG_COOKIE)?.value;
-  return chosen === "km" ? "km" : "en";
+  return chosen === "en" ? "en" : "km";
 });
 
 /** Light or dark; light until the visitor chooses. */
