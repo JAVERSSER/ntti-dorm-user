@@ -1,11 +1,12 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ImageResponse } from "next/og";
+import { getT } from "@/i18n/server";
 import { downloadName } from "@/lib/file-name";
 import { loadKhmerFonts } from "@/lib/fonts";
 import { imageText } from "@/lib/khmer-text";
 import { verifyReceipt } from "@/lib/receipt";
-import { loadReceipt } from "@/lib/receipt-data";
+import { DATE_ROWS, loadReceipt } from "@/lib/receipt-data";
 
 const SLATE_50 = "#f8fafc";
 const SLATE_200 = "#e2e8f0";
@@ -46,11 +47,20 @@ export async function GET(request: Request, { params }: { params: Promise<{ refe
     ? { solid: "#10b981", soft: "#d1fae5", tint: "#ecfdf5", text: "#065f46" }
     : { solid: "#f59e0b", soft: "#fef3c7", tint: "#fffbeb", text: "#92400e" };
 
-  const [fonts, logo, values] = await Promise.all([
+  // In the visitor's language, like the receipt page. All text goes through imageText:
+  // Khmer is shaped with HarfBuzz (next/og misplaces Khmer subscripts and vowels).
+  const t = await getT();
+  const valueText = (label: string, value: string) =>
+    label === "Paid via" ? value.split(" · ").map((part) => t(part)).join(" · ") : DATE_ROWS.has(label) ? t.date(value) : value;
+  const [fonts, logo, values, labels, title, status, feeLabel, footerText] = await Promise.all([
     loadKhmerFonts(),
     loadLogo(),
-    // Khmer names and rooms are shaped with HarfBuzz (next/og misplaces Khmer subscripts and vowels).
-    Promise.all(rows.map(([, value]) => imageText(value, { size: 32, color: SLATE_900 }))),
+    Promise.all(rows.map(([label, value]) => imageText(valueText(label, value), { size: 32, color: SLATE_900 }))),
+    Promise.all(rows.map(([label]) => imageText(t(label), { size: 32, color: SLATE_500, align: "start" }))),
+    imageText(t(confirmed ? "Payment successful" : "Payment submitted"), { size: 50, weight: 700, color: SLATE_900, align: "center" }),
+    imageText(t(confirmed ? (isLate ? "Paid late" : "Paid") : "Waiting for the office"), { size: 26, weight: 700, color: tone.text, align: "center" }),
+    imageText(t("Dormitory fee"), { size: 30, color: SLATE_500, align: "center" }),
+    imageText(t(footer), { size: 24, color: "#94a3b8", align: "center" }),
   ]);
   return new ImageResponse(
     (
@@ -90,7 +100,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ refe
           </div>
 
           <div style={{ display: "flex", flexShrink: 0, marginTop: 36, fontSize: 50, lineHeight: 1.25, fontWeight: 700, color: SLATE_900 }}>
-            {confirmed ? "Payment successful" : "Payment submitted"}
+            {title}
           </div>
 
           {/* Status pill */}
@@ -98,11 +108,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ refe
             style={{ marginTop: 20, flexShrink: 0, display: "flex", alignItems: "center", gap: 12, padding: "8px 24px", borderRadius: 999, background: tone.soft, color: tone.text, fontSize: 26, lineHeight: 1.3, fontWeight: 700 }}
           >
             <div style={{ width: 12, height: 12, borderRadius: 6, background: tone.solid }} />
-            {confirmed ? (isLate ? "Paid late" : "Paid") : "Waiting for the office"}
+            {status}
           </div>
 
           {amount && <div style={{ display: "flex", flexShrink: 0, marginTop: 36, fontSize: 104, lineHeight: 1.15, fontWeight: 700, letterSpacing: -2, color: SLATE_900 }}>{amount}</div>}
-          <div style={{ display: "flex", flexShrink: 0, marginTop: amount ? 4 : 36, fontSize: 30, lineHeight: 1.3, color: SLATE_500 }}>Dormitory fee</div>
+          <div style={{ display: "flex", flexShrink: 0, marginTop: amount ? 4 : 36, fontSize: 30, lineHeight: 1.3, color: SLATE_500 }}>{feeLabel}</div>
 
           {/* Torn-receipt edge: half circles cut into both sides, dashes between */}
           <div style={{ display: "flex", flexShrink: 0, alignItems: "center", width: 1080 - 112 - 4, marginTop: 40 }}>
@@ -118,14 +128,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ refe
           <div style={{ display: "flex", flexShrink: 0, flexDirection: "column", width: "100%", marginTop: 16 }}>
             {rows.map(([label], i) => (
               <div key={label} style={{ display: "flex", justifyContent: "space-between", padding: "18px 0", lineHeight: 1.3, borderTop: i ? "2px solid #f1f5f9" : "none", fontSize: 32 }}>
-                <div style={{ color: SLATE_500 }}>{label}</div>
+                <div style={{ color: SLATE_500, display: "flex" }}>{labels[i]}</div>
                 <div style={{ color: SLATE_900, fontWeight: 700, maxWidth: 600, textAlign: "right", letterSpacing: label === "Reference" || label === "Receipt no." ? 4 : 0, display: "flex" }}>{values[i]}</div>
               </div>
             ))}
           </div>
 
           <div style={{ marginTop: "auto", fontSize: 24, color: "#94a3b8", display: "flex" }}>
-            {footer}
+            {footerText}
           </div>
         </div>
       </div>

@@ -39,6 +39,9 @@ export type ReceiptData = {
  * and the receipt page (/receipt/[reference]/view), so both always say the same.
  * Null when there is no such payment; throws on a database error.
  */
+/** Receipt rows whose value is a date or month (shown with Khmer month names and digits in Khmer). */
+export const DATE_ROWS = new Set(["Month", "Date", "Submitted"]);
+
 export async function loadReceipt(reference: string): Promise<ReceiptData | null> {
   const { data, error } = await db()
     .from("payment_submissions")
@@ -56,12 +59,12 @@ export async function loadReceipt(reference: string): Promise<ReceiptData | null
   const isLate = data.is_late === true;
   const method = manual === "cash" ? "Cash" : manual === "bank" ? "Bank transfer" : manual === "other" ? "Other" : data.payway_tran_id ? "ABA KHQR" : "Bank transfer";
   const rows: [string, string][] = [
-    ["Student", data.student_name as string],
+    ["Resident", data.student_name as string],
     ["Room", data.room as string],
     ["Month", formatMonth(String(data.for_month))],
     // Cash is recorded by the day it was received, so no time of day.
     [data.paid_at ? "Date" : "Submitted", manual ? formatDay(data.paid_at as string) : formatTime((data.paid_at ?? data.created_at) as string)],
-    ["Paid by", isLate ? `${method} · late` : method],
+    ["Paid via", isLate ? `${method} · late` : method],
     // Cash: the office's receipt number (C-2026-0001), given by the database.
     ...(typeof data.receipt_no === "string" && data.receipt_no ? [["Receipt no.", data.receipt_no] as [string, string]] : []),
     ["Reference", data.reference as string],

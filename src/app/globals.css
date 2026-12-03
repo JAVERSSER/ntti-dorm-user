@@ -53,18 +53,18 @@ body {
    --------------------------------------------------------------------------- */
 html.dark {
   color-scheme: dark;
-  --color-surface: oklch(20.8% 0.042 265.755);
-  --color-slate-50: oklch(16% 0.035 265);
-  --color-slate-100: oklch(25.5% 0.038 262);
-  --color-slate-200: oklch(30.5% 0.038 260);
-  --color-slate-300: oklch(40% 0.04 257);
-  --color-slate-400: oklch(55.4% 0.046 257.417);
-  --color-slate-500: oklch(68% 0.04 256.8);
-  --color-slate-600: oklch(78% 0.03 255);
-  --color-slate-700: oklch(86.9% 0.022 252.894);
-  --color-slate-800: oklch(92.9% 0.013 255.508);
-  --color-slate-900: oklch(96.8% 0.007 247.896);
-  --color-slate-950: oklch(98.4% 0.003 247.858);
+  --color-surface: #181b21;
+  --color-slate-50: #0f1115;
+  --color-slate-100: #1f232a;
+  --color-slate-200: #2a2f37;
+  --color-slate-300: #3b414b;
+  --color-slate-400: #6b7280;
+  --color-slate-500: #8b93a1;
+  --color-slate-600: #a8afba;
+  --color-slate-700: #c4c9d1;
+  --color-slate-800: #dde1e6;
+  --color-slate-900: #e8eaed;
+  --color-slate-950: #f3f4f6;
   --color-red-50: oklch(25.8% 0.092 26.042 / 0.45);
   --color-red-100: oklch(25.8% 0.092 26.042 / 0.7);
   --color-red-200: oklch(39.6% 0.141 25.723 / 0.75);
@@ -311,6 +311,15 @@ html.dark ::after {
 @media (prefers-reduced-motion: reduce) {
   .sheet-overlay,
   .sheet-panel { -webkit-animation: none; animation: none; }
+}
+
+/* Phones: while the keyboard is up for typing (e.g. the student's name), the pay bar would ride
+   up with it and cover the box being typed in, so it steps aside until the keyboard closes.
+   (Enter in the name box still sends the form.) Browsers without :has() just keep it showing. */
+@media (max-width: 639px) and (pointer: coarse) {
+  body:has(form textarea:focus, form input:not([type="hidden"]):focus) .pay-bar {
+    visibility: hidden;
+  }
 }
 
 /* The pay bar reaches all the way down: its background carries on below it (off screen),

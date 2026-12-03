@@ -11,7 +11,7 @@ export const km: Record<string, string> = {
   "Pay dormitory fee": "បង់ថ្លៃអន្តេវាសិកដ្ឋាន",
   "Fill in your details, then scan your QR to pay. Your payment is confirmed automatically.":
     "បំពេញព័ត៌មានរបស់អ្នក រួចស្កេន QR ដើម្បីបង់។ ការបង់ប្រាក់របស់អ្នកនឹងត្រូវបានបញ្ជាក់ដោយស្វ័យប្រវត្តិ។",
-  "Need help please Contact": "ត្រូវការជំនួយ សូមទាក់ទង",
+  "Need help? Please contact": "ត្រូវការជំនួយ? សូមទាក់ទង",
   "The form is temporarily unavailable": "ទម្រង់នេះមិនអាចប្រើបានបណ្តោះអាសន្ន",
   "Please try again in a few minutes or contact the dormitory office.": "សូមសាកម្តងទៀតក្នុងរយៈពេលពីរបីនាទី ឬទាក់ទងការិយាល័យអន្តេវាសិកដ្ឋាន។",
   "Something went wrong": "មានបញ្ហាកើតឡើង",
@@ -21,33 +21,26 @@ export const km: Record<string, string> = {
   "The page you were looking for doesn’t exist.": "ទំព័រដែលអ្នកកំពុងរកមិនមានទេ។",
   "Go to payment form": "ទៅកាន់ទម្រង់បង់ប្រាក់",
   "Payment receipt": "បង្កាន់ដៃបង់ប្រាក់",
-  "Receipt {reference}": "បង្កាន់ដៃ {reference}",
-  "Download receipt": "ទាញយកបង្កាន់ដៃ",
 
   // Step 1: details
   "Your details": "ព័ត៌មានរបស់អ្នក",
   "No rooms are set up yet. Please contact the dormitory office.": "មិនទាន់មានបន្ទប់នៅឡើយ។ សូមទាក់ទងការិយាល័យអន្តេវាសិកដ្ឋាន។",
   "Please refresh the page.": "សូមផ្ទុកទំព័រឡើងវិញ។",
   "Month you are paying for": "ខែដែលអ្នកកំពុងបង់",
-  "You are paying for": "អ្នកកំពុងបង់សម្រាប់",
-  "Dormitory fee for {month}": "ថ្លៃអន្តេវាសិកដ្ឋានខែ {month}",
-  "Last day to pay for {month}: {date}": "ថ្ងៃចុងក្រោយសម្រាប់បង់ខែ {month}៖ {date}",
   "This month": "ខែនេះ",
   "Next month": "ខែក្រោយ",
-  "Pay until {date}": "បង់បានដល់ {date}",
-  "Opens {date}": "បើកថ្ងៃ {date}",
+  "Pay by {date}": "ផុតកំណត់ថ្ងៃទី{date}",
+  "Opens {date}": "បើកថ្ងៃទី{date}",
   Closed: "បិទ",
-  "Choose the month this payment is for.": "សូមជ្រើសរើសខែដែលការបង់ប្រាក់នេះសម្រាប់។",
   "Payments are closed right now": "ការបង់ប្រាក់បិទនៅពេលនេះ",
   "Payment time for {month} has ended ({date}).": "ពេលវេលាបង់ប្រាក់សម្រាប់ខែ {month} បានផុតកំណត់ហើយ ({date})។",
-  "Payments for {month} open on {date}.": "ការបង់ប្រាក់សម្រាប់ខែ {month} បើកនៅថ្ងៃទី {date}។",
+  "Payments for {month} open on {date}.": "ការបង់ប្រាក់សម្រាប់ខែ {month} បើកនៅថ្ងៃទី{date}។",
   Room: "បន្ទប់",
-  "Room {room}": "បន្ទប់ {room}",
   "Choose your room": "ជ្រើសរើសបន្ទប់របស់អ្នក",
   Search: "ស្វែងរក",
   "Nothing matches “{query}”.": "រកមិនឃើញ “{query}” ទេ។",
   Close: "បិទ",
-  "Student name": "ឈ្មោះសិស្ស",
+  "Your name": "ឈ្មោះរបស់អ្នក",
   "Choose your name": "ជ្រើសរើសឈ្មោះរបស់អ្នក",
   "My name is not in the list": "ឈ្មោះខ្ញុំមិនមាននៅក្នុងបញ្ជីទេ",
   "e.g. Sok Dara": "ឧ. សុខ ដារា",
@@ -58,13 +51,8 @@ export const km: Record<string, string> = {
   "Choose your school": "ជ្រើសរើសសាលារបស់អ្នក",
 
   // Step 2: pay
-  "Pay with KHQR": "បង់តាម KHQR",
-  "Payments are closed today": "ថ្ងៃនេះបិទការបង់ប្រាក់",
-  "Payments are closed today. Please come back and pay on another day.": "ថ្ងៃនេះបិទការបង់ប្រាក់។ សូមត្រឡប់មកបង់នៅថ្ងៃផ្សេង។",
   "The dormitory fee is not set yet. Please contact the dormitory office.": "មិនទាន់កំណត់ថ្លៃអន្តេវាសិកដ្ឋាននៅឡើយ។ សូមទាក់ទងការិយាល័យអន្តេវាសិកដ្ឋាន។",
   "Dormitory fee": "ថ្លៃអន្តេវាសិកដ្ឋាន",
-  "You will get a QR for this exact amount. Pay it with ABA Mobile or any KHQR banking app — your payment is confirmed automatically.":
-    "អ្នកនឹងទទួលបាន QR សម្រាប់ចំនួននេះពិតប្រាកដ។ បង់តាម ABA Mobile ឬកម្មវិធីធនាគារណាមួយដែលគាំទ្រ KHQR — ការបង់ប្រាក់របស់អ្នកនឹងត្រូវបានបញ្ជាក់ដោយស្វ័យប្រវត្តិ។",
   "Creating QR": "កំពុងបង្កើត QR",
   "Creating QR…": "កំពុងបង្កើត QR…",
   "Get payment QR": "យក QR បង់ប្រាក់",
@@ -78,24 +66,21 @@ export const km: Record<string, string> = {
   "Nothing was charged. Create a new QR to pay.": "មិនបានកាត់ប្រាក់ទេ។ សូមបង្កើត QR ថ្មីដើម្បីបង់។",
   "Create a new QR": "បង្កើត QR ថ្មី",
   "Loading QR": "កំពុងផ្ទុក QR",
-  "Could not load the QR. Use “Create a new QR” after it expires, or reload the page.": "មិនអាចផ្ទុក QR បានទេ។ ប្រើ “បង្កើត QR ថ្មី” បន្ទាប់ពីវាផុតកំណត់ ឬផ្ទុកទំព័រឡើងវិញ។",
+  "Could not load the QR. Use “Create a new QR” after it expires, or refresh the page.": "មិនអាចផ្ទុក QR បានទេ។ ប្រើ “បង្កើត QR ថ្មី” បន្ទាប់ពីវាផុតកំណត់ ឬផ្ទុកទំព័រឡើងវិញ។",
   "ABA KHQR code for this payment": "កូដ ABA KHQR សម្រាប់ការបង់ប្រាក់នេះ",
 
   // Done
-  "Payment received": "បានទទួលការបង់ប្រាក់",
   "Payment successful": "ការបង់ប្រាក់បានជោគជ័យ",
   Paid: "បានបង់",
   "Copy reference": "ចម្លងលេខយោង",
   Copied: "បានចម្លង",
   Month: "ខែ",
   Date: "កាលបរិច្ឆេទ",
-  "Thank you, {name}. Your dormitory fee for {month} is paid.": "សូមអរគុណ {name}។ ថ្លៃអន្តេវាសិកដ្ឋានរបស់អ្នកសម្រាប់ខែ {month} បានបង់រួចហើយ។",
   Reference: "លេខយោង",
   Done: "រួចរាល់",
   "Your payment receipt": "បង្កាន់ដៃបង់ប្រាក់របស់អ្នក",
 
   // Saving images
-  Save: "រក្សាទុក",
   Saved: "បានរក្សាទុក",
   Downloading: "កំពុងទាញយក",
   "Tap again to save": "ចុចម្តងទៀតដើម្បីរក្សាទុក",
@@ -107,8 +92,8 @@ export const km: Record<string, string> = {
   "Ready — tap the button again, then choose “Save Image”.": "រួចរាល់ — ចុចប៊ូតុងម្តងទៀត រួចជ្រើស “Save Image”។",
   "Press and hold the QR image, then tap “Save image” / “Save to Photos”.": "ចុចសង្កត់លើរូប QR រួចចុច “Save image” / “Save to Photos”។",
   "Press and hold the receipt image, then tap “Save image” / “Save to Photos”.": "ចុចសង្កត់លើរូបបង្កាន់ដៃ រួចចុច “Save image” / “Save to Photos”។",
-  "Saving QR image to your phone…": "កំពុងរក្សាទុករូប QR ក្នុងទូរសព្ទរបស់អ្នក…",
-  "Saving receipt image to your phone…": "កំពុងរក្សាទុករូបបង្កាន់ដៃក្នុងទូរសព្ទរបស់អ្នក…",
+  "Saving QR image to your phone…": "កំពុងរក្សាទុករូប QR ក្នុងទូរស័ព្ទរបស់អ្នក…",
+  "Saving receipt image to your phone…": "កំពុងរក្សាទុករូបបង្កាន់ដៃក្នុងទូរស័ព្ទរបស់អ្នក…",
 
   // Messages from the server
   "Could not continue. Please try again.": "មិនអាចបន្តបានទេ។ សូមសាកម្តងទៀត។",
@@ -126,7 +111,6 @@ export const km: Record<string, string> = {
     "{name} បានបង់សម្រាប់ខែ {month} រួចហើយ (លេខយោង {reference})។ អ្នកមិនចាំបាច់បង់ម្តងទៀតទេ។ សូមទាក់ទងការិយាល័យអន្តេវាសិកដ្ឋាន ប្រសិនបើនេះមិនត្រឹមត្រូវ។",
   "Unknown payment.": "មិនស្គាល់ការបង់ប្រាក់នេះ។",
   "This payment was not completed. Please create a new QR.": "ការបង់ប្រាក់នេះមិនទាន់បានបញ្ចប់។ សូមបង្កើត QR ថ្មី។",
-  "The amount paid does not match the fee. Please contact the dormitory office.": "ចំនួនដែលបានបង់មិនត្រូវនឹងថ្លៃ។ សូមទាក់ទងការិយាល័យអន្តេវាសិកដ្ឋាន។",
   "Too many payment QRs were made. Please wait a few minutes and try again.": "បានបង្កើត QR បង់ប្រាក់ច្រើនពេក។ សូមរង់ចាំពីរបីនាទី ហើយសាកម្តងទៀត។",
   "Many people are paying right now. Please try again in a minute.": "មានមនុស្សច្រើនកំពុងបង់ប្រាក់ឥឡូវនេះ។ សូមសាកម្តងទៀតក្នុងរយៈពេលមួយនាទី។",
   "Payment received: waiting for the office": "បានទទួលការបង់ប្រាក់៖ កំពុងរង់ចាំការិយាល័យពិនិត្យ",
@@ -139,23 +123,15 @@ export const km: Record<string, string> = {
     "ការិយាល័យអន្តេវាសិកដ្ឋានមិនបានទទួលយកការបង់ប្រាក់នេះទេ (លេខយោង {reference})។ សូមទាក់ទងការិយាល័យអំពីការសងប្រាក់វិញ។",
   Change: "ប្តូរ",
 
-  // Late payment (allowed by the office)
-  "Late payment (only if the office allowed you)": "បង់យឺត (លុះត្រាតែការិយាល័យអនុញ្ញាត)",
-  "Late payment · allowed until {date}": "បង់យឺត · អនុញ្ញាតដល់ {date}",
-  "Choose your room and name exactly as the office has them. Your payment is recorded as late.":
-    "សូមជ្រើសរើសបន្ទប់ និងឈ្មោះ ឲ្យដូចដែលការិយាល័យមាន។ ការបង់ប្រាក់របស់អ្នកនឹងត្រូវកត់ត្រាថាបង់យឺត។",
   "Choose the month above": "សូមជ្រើសរើសខែខាងលើ",
-  "Late payment not allowed": "មិនបានអនុញ្ញាតឲ្យបង់យឺតទេ",
-  "The dormitory office has not allowed {name} (room {room}) to pay late for {month}. Check that your room and name are the same as the office has them.":
-    "ការិយាល័យអន្តេវាសិកដ្ឋានមិនទាន់អនុញ្ញាតឲ្យ {name} (បន្ទប់ {room}) បង់យឺតសម្រាប់ខែ {month} ទេ។ សូមពិនិត្យថាបន្ទប់ និងឈ្មោះរបស់អ្នក ដូចដែលការិយាល័យមាន។",
   // Receipt page (/receipt/[reference]/view)
-  Student: "និស្សិត",
+  Resident: "អ្នកស្នាក់នៅ",
   "Paid late": "បានបង់យឺត",
-  "Payment submitted": "បានដាក់ស្នើការបង់ប្រាក់",
+  "Payment submitted": "បានផ្ញើការបង់ប្រាក់",
   "Waiting for the office": "កំពុងរង់ចាំការិយាល័យ",
-  "Paid by": "បង់តាម",
+  "Paid via": "បង់តាម",
   "Receipt no.": "លេខបង្កាន់ដៃ",
-  Submitted: "បានដាក់ស្នើ",
+  Submitted: "បានផ្ញើ",
   Cash: "សាច់ប្រាក់",
   "Bank transfer": "ផ្ទេរតាមធនាគារ",
   Other: "ផ្សេងៗ",
@@ -165,4 +141,13 @@ export const km: Record<string, string> = {
   "Payment recorded by the dormitory office": "ការបង់ប្រាក់កត់ត្រាដោយការិយាល័យអន្តេវាសិកដ្ឋាន",
   "Paid with ABA KHQR · confirmed by ABA PayWay": "បង់តាម ABA KHQR · បញ្ជាក់ដោយ ABA PayWay",
   "Approved by the dormitory office": "អនុម័តដោយការិយាល័យអន្តេវាសិកដ្ឋាន",
+
+  // Tab title and screen readers
+  "Dormitory Fee Payment": "ការបង់ថ្លៃអន្តេវាសិកដ្ឋាន",
+  "Dormitory": "អន្តេវាសិកដ្ឋាន",
+  "Pay your dormitory fee with ABA KHQR.": "បង់ថ្លៃអន្តេវាសិកដ្ឋានតាម ABA KHQR។",
+  "Loading": "កំពុងផ្ទុក",
+
+  // PayWay item name
+  "Dormitory fee {month} - Room {room}": "ថ្លៃអន្តេវាសិកដ្ឋានខែ {month} - បន្ទប់ {room}",
 };

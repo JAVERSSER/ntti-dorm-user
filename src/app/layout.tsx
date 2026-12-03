@@ -5,7 +5,7 @@ import { BackgroundRefresh } from "@/components/background-refresh";
 import { THEME_COLORS, THEME_SCRIPT } from "@/i18n/core";
 import { LEGACY_POLYFILLS } from "@/lib/legacy-polyfills";
 import { I18nProvider } from "@/i18n/client";
-import { getLang, getTheme } from "@/i18n/server";
+import { getLang, getT, getTheme } from "@/i18n/server";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -13,12 +13,16 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 // Khmer letters: Geist has none, so the browser falls through to this font for them.
 const khmer = Kantumruy_Pro({ variable: "--font-khmer", subsets: ["khmer"], display: "swap" });
 
-export const metadata: Metadata = {
-  title: { default: "Dormitory Fee Payment", template: "%s · Dormitory" },
-  description: "Pay your dormitory fee with ABA KHQR.",
-  robots: { index: false, follow: false },
-  icons: { icon: "/logo.png" },
-};
+// Tab title in the visitor's language (the layout already reads the language and theme cookies).
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: { default: t("Dormitory Fee Payment"), template: `%s · ${t("Dormitory")}` },
+    description: t("Pay your dormitory fee with ABA KHQR."),
+    robots: { index: false, follow: false },
+    icons: { icon: "/logo.png" },
+  };
+}
 
 export async function generateViewport(): Promise<Viewport> {
   return {
@@ -28,6 +32,9 @@ export async function generateViewport(): Promise<Viewport> {
     initialScale: 1,
     // Lets the pay bar keep clear of the iPhone home bar (env(safe-area-inset-bottom)).
     viewportFit: "cover",
+    // Android Chrome: the on-screen keyboard shrinks the page instead of covering it,
+    // so the field being typed in and the sheets' search box stay in view.
+    interactiveWidget: "resizes-content",
   };
 }
 

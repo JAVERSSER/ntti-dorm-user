@@ -28,10 +28,10 @@ export async function SiteFooter() {
     <footer className="site-footer mt-auto border-t border-slate-200 bg-surface">
       <div className="mx-auto max-w-2xl px-4 py-6 text-sm text-slate-500">
         <p className="flex flex-wrap items-center gap-x-2">
-          <span>{t("Need help please Contact")}</span>
+          <span>{t("Need help? Please contact")}</span>
           <a
             href={`tel:${OFFICE_PHONE.tel}`}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl font-semibold text-brand-700 outline-none hover:underline focus-visible:ring-4 focus-visible:ring-brand-100"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl font-semibold text-brand-700 dark:text-blue-400 outline-none hover:underline focus-visible:ring-4 focus-visible:ring-brand-100"
           >
             <Phone aria-hidden className="size-4" />
             <span className="tabular-nums">{OFFICE_PHONE.label}</span>

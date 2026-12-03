@@ -2,6 +2,7 @@
 // payment-form.tsx (header, "Your details" card with the month tiles, the fixed pay bar),
 // so nothing jumps or changes colour when the real form arrives.
 // Only the grey / blue bars pulse (see .skeleton in globals.css); cards and boxes stay solid.
+import { getT } from "@/i18n/server";
 function Bone({ className = "" }: { className?: string }) {
   return <div className={`rounded bg-slate-200/80 ${className}`} />;
 }
@@ -44,9 +45,10 @@ function MonthTile({ selected }: { selected?: boolean }) {
   );
 }
 
-export default function Loading() {
+export default async function Loading() {
+  const t = await getT();
   return (
-    <div className="skeleton space-y-4 sm:space-y-6" aria-busy="true" aria-label="Loading">
+    <div className="skeleton space-y-4 sm:space-y-6" aria-busy="true" aria-label={t("Loading")}>
       {/* Phones: no intro (the real one is for screen readers only there). */}
       <header className="max-sm:hidden">
         <div className="flex h-8 items-center sm:h-9"><Bone className="h-7 w-56 max-w-full rounded-md sm:h-8" /></div>

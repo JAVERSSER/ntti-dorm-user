@@ -5,9 +5,11 @@ import { Check, Clock, Download } from "lucide-react";
 import { buttonClass, Card, cn } from "@/components/ui";
 import { getT } from "@/i18n/server";
 import { verifyReceipt } from "@/lib/receipt";
-import { loadReceipt } from "@/lib/receipt-data";
+import { DATE_ROWS, loadReceipt } from "@/lib/receipt-data";
 
-export const metadata: Metadata = { title: "Payment receipt" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getT())("Payment receipt") };
+}
 
 /** Rows whose value is a code, shown in monospace. */
 const CODE_ROWS = new Set(["Reference", "Receipt no."]);
@@ -82,7 +84,7 @@ export default async function ReceiptView({ params, searchParams }: PageProps<"/
           <div key={label} className="flex items-center justify-between gap-4 py-1.5">
             <dt className="shrink-0 text-slate-500">{t(label)}</dt>
             <dd className={cn("min-w-0 break-words text-right font-medium text-slate-900", CODE_ROWS.has(label) && "font-mono font-bold tracking-wider")}>
-              {label === "Paid by" ? value.split(" · ").map((part) => t(part)).join(" · ") : t.date(value)}
+              {label === "Paid via" ? value.split(" · ").map((part) => t(part)).join(" · ") : DATE_ROWS.has(label) ? t.date(value) : value}
             </dd>
           </div>
         ))}

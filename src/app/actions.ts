@@ -162,7 +162,10 @@ export async function startPayment(_prev: StartState, formData: FormData): Promi
 
   let qr;
   try {
-    qr = await createKhqr({ tranId, amount: fee, description: `Dormitory fee ${monthLabel} - Room ${room}`, callbackUrl: callbackUrl(), lifetimeMinutes: lifetime });
+    // The item name PayWay shows for this payment, in the payer's language (sent base64-encoded, so Khmer is safe).
+    const t = await getT();
+    const description = t("Dormitory fee {month} - Room {room}", { month: t.date(monthLabel), room });
+    qr = await createKhqr({ tranId, amount: fee, description, callbackUrl: callbackUrl(), lifetimeMinutes: lifetime });
   } catch (error) {
     console.error("[start] payway", (error as Error).message);
     return { status: "error", message: "Could not create the payment QR. Please try again in a moment.", detail: testDetail(error) };

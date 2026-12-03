@@ -209,12 +209,12 @@ export function SheetSelect({
           className={cn(
             "flex min-h-13 w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left text-base outline-none transition [-webkit-tap-highlight-color:transparent] focus-visible:ring-4 focus-visible:ring-brand-100",
             selected
-              ? "bg-brand-50 font-semibold text-brand-700"
-              : cn(o.pinned ? "text-brand-700" : "text-slate-900", "hover:bg-slate-50 active:bg-slate-100"),
+              ? "bg-brand-50 font-semibold text-brand-700 dark:text-blue-400"
+              : cn(o.pinned ? "text-brand-700 dark:text-blue-400" : "text-slate-900", "hover:bg-slate-50 active:bg-slate-100"),
           )}
         >
           <span className="min-w-0 break-words">{o.label}</span>
-          {selected && <Check aria-hidden className="size-5 shrink-0 text-brand-600" />}
+          {selected && <Check aria-hidden className="size-5 shrink-0 text-brand-600 dark:text-blue-400" />}
         </button>
       </li>
     );
