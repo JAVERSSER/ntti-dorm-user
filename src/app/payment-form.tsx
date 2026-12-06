@@ -52,6 +52,24 @@ function usd(amount: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount);
 }
 
+/**
+ * startPayment, but a lost or timed-out request (slow or no internet) shows a
+ * message instead of the error page. Trying again is safe: the server gives
+ * back the QR it may already have made for this student, never a second one.
+ */
+async function startPaymentSafely(prev: StartState, formData: FormData): Promise<StartState> {
+  try {
+    return await startPayment(prev, formData);
+  } catch (error) {
+    console.error("[start] request failed", error);
+    return {
+      status: "error",
+      title: "Connection problem",
+      message: "Your internet is slow or offline, so the QR could not load. Check your connection and tap the button again. You will get the same QR, not a new payment.",
+    };
+  }
+}
+
 export function PaymentForm(props: Props) {
   const [formKey, setFormKey] = useState(0);
   return (
@@ -79,7 +97,12 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, cho
   const [pickedName, setPickedName] = useState("");
   const [grade, setGrade] = useState("");
   const [institution, setInstitution] = useState("");
-  const [state, formAction, starting] = useActionState<StartState, FormData>(startPayment, { status: "idle" });
+  const [state, formAction, starting] = useActionState<StartState, FormData>(startPaymentSafely, { status: "idle" });
+  // Set at once on tap (before React re-renders the button as disabled), so a double tap sends one request.
+  const sending = useRef(false);
+  useEffect(() => {
+    if (!starting) sending.current = false;
+  }, [starting, state]);
   const [, startTransition] = useTransition();
   const lastForm = useRef<FormData | null>(null);
   const [paidNow, setPaidNow] = useState<PaidResult | null>(null);
@@ -115,6 +138,8 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, cho
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (sending.current || starting) return;
+    sending.current = true;
     const formData = new FormData(event.currentTarget);
     lastForm.current = formData;
     startTransition(() => formAction(formData));
@@ -122,7 +147,11 @@ function Inner({ rooms, institutions, grades, residents, monthlyFee, months, cho
 
   /** Same details, fresh QR (after the old one expired). */
   function newQr() {
-    if (lastForm.current) startTransition(() => formAction(lastForm.current!));
+    if (sending.current || starting) return;
+    if (lastForm.current) {
+      sending.current = true;
+      startTransition(() => formAction(lastForm.current!));
+    }
     else saveActivePayment(null); // restored after a reload: back to the form to fill it again
   }
 

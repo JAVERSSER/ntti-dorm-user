@@ -7,8 +7,13 @@ import { createKhqr, newTranId } from "@/lib/payway";
 import { getT } from "@/i18n/server";
 import { findOpenQr, findPaidForMonth, findWaitingReview, ilikeExact, nameKey, rosterName, syncPayment, syncPendingPayments, type PaymentProgress } from "@/lib/payments";
 import { burst, clientIp, qrQuota } from "@/lib/rate-limit";
+import { qrLockKey, tryQrLock } from "@/lib/qr-lock";
 
 const TOO_MANY = "Too many payment QRs were made. Please wait a few minutes and try again.";
+const STILL_CREATING = "Your payment QR is still being created. Please wait a moment, then tap the button again.";
+/** How long a second request for the same student waits for the first one's QR. */
+const LOCK_WAIT_MS = 20_000;
+const LOCK_POLL_MS = 800;
 
 type Field = "room" | "month" | "student_name" | "grade" | "institution";
 
@@ -144,19 +149,51 @@ export async function startPayment(_prev: StartState, formData: FormData): Promi
     }
 
     // A QR of theirs that can still be paid: show it again instead of making another.
-    const open = await findOpenQr({ ...who, grade, institution, amount: fee });
-    if (open) {
-      return { status: "qr", tranId: open.tranId, amount: fee, monthLabel, studentName, qrImageUrl: qrImageUrl(open.tranId), deeplink: open.deeplink, expiresAt: open.expiresAt };
+    const openQr = async (): Promise<StartState | null> => {
+      const open = await findOpenQr({ ...who, grade, institution, amount: fee });
+      return open
+        ? { status: "qr", tranId: open.tranId, amount: fee, monthLabel, studentName, qrImageUrl: qrImageUrl(open.tranId), deeplink: open.deeplink, expiresAt: open.expiresAt }
+        : null;
+    };
+    const existing = await openQr();
+    if (existing) return existing;
+
+    // Only one request at a time makes this student's QR (a double tap or a retry on a slow
+    // connection would otherwise make two). The others wait and get the same QR.
+    const lockKey = qrLockKey(who);
+    let lock = await tryQrLock(lockKey);
+    const waitUntil = Date.now() + LOCK_WAIT_MS;
+    while (!lock) {
+      if (Date.now() > waitUntil) return { status: "error", message: STILL_CREATING };
+      await new Promise((resolve) => setTimeout(resolve, LOCK_POLL_MS));
+      const made = await openQr();
+      if (made) return made;
+      lock = await tryQrLock(lockKey); // the other request failed and let go: make it here
     }
 
-    const key = nameKey(studentName);
-    const quota = await qrQuota(ip, { forMonth: who.forMonth, roomPattern: ilikeExact(room), nameMatches: (n) => nameKey(n) === key });
-    if (!quota.ok) return { status: "error", message: quota.message };
+    try {
+      // The other request may have saved its QR between our first look and the lock.
+      const made = await openQr();
+      if (made) return made;
+
+      const key = nameKey(studentName);
+      const quota = await qrQuota(ip, { forMonth: who.forMonth, roomPattern: ilikeExact(room), nameMatches: (n) => nameKey(n) === key });
+      if (!quota.ok) return { status: "error", message: quota.message };
+
+      return await createQr({ room, studentName, grade, institution, month, monthLabel, fee, ip });
+    } finally {
+      await lock.release();
+    }
   } catch (error) {
     console.error("[start] already paid check", (error as Error).message);
     return { status: "error", message: "Server error. Please try again in a moment." };
   }
+}
 
+/** Asks PayWay for a new KHQR and saves it. Called only while holding the student's QR lock. */
+async function createQr(q: { room: string; studentName: string; grade: string; institution: string; month: string; monthLabel: string; fee: number; ip: string }): Promise<StartState> {
+  const { room, studentName, grade, institution, month, monthLabel, fee, ip } = q;
+  const supabase = db();
   const tranId = newTranId();
   const lifetime = env.paywayQrLifetimeMinutes;
 

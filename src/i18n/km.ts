@@ -107,6 +107,11 @@ export const km: Record<string, string> = {
   "This school is not available. Refresh the page.": "សាលានេះមិនអាចប្រើបានទេ។ សូមផ្ទុកទំព័រឡើងវិញ។",
   "Server error. Please try again in a moment.": "មានបញ្ហាម៉ាស៊ីនមេ។ សូមសាកម្តងទៀតបន្តិចទៀត។",
   "Could not create the payment QR. Please try again in a moment.": "មិនអាចបង្កើត QR បង់ប្រាក់បានទេ។ សូមសាកម្តងទៀតបន្តិចទៀត។",
+  "Your payment QR is still being created. Please wait a moment, then tap the button again.":
+    "QR បង់ប្រាក់របស់អ្នកកំពុងត្រូវបានបង្កើត។ សូមរង់ចាំបន្តិច រួចចុចប៊ូតុងម្តងទៀត។",
+  "Connection problem": "បញ្ហាការតភ្ជាប់",
+  "Your internet is slow or offline, so the QR could not load. Check your connection and tap the button again. You will get the same QR, not a new payment.":
+    "អ៊ីនធឺណិតរបស់អ្នកយឺត ឬដាច់ ដូច្នេះ QR មិនអាចបង្ហាញបានទេ។ សូមពិនិត្យការតភ្ជាប់ រួចចុចប៊ូតុងម្តងទៀត។ អ្នកនឹងទទួលបាន QR ដដែល មិនមែនការបង់ប្រាក់ថ្មីទេ។",
   "{name} has already paid for {month} (reference {reference}). You do not need to pay again. Contact the dormitory office if this is wrong.":
     "{name} បានបង់សម្រាប់ខែ {month} រួចហើយ (លេខយោង {reference})។ អ្នកមិនចាំបាច់បង់ម្តងទៀតទេ។ សូមទាក់ទងការិយាល័យអន្តេវាសិកដ្ឋាន ប្រសិនបើនេះមិនត្រឹមត្រូវ។",
   "Unknown payment.": "មិនស្គាល់ការបង់ប្រាក់នេះ។",
