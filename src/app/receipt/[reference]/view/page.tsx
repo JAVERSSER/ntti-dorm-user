@@ -26,7 +26,7 @@ export default async function ReceiptView({ params, searchParams }: PageProps<"/
 
   const [t, receipt] = await Promise.all([getT(), loadReceipt(reference)]);
   if (!receipt) notFound();
-  const { confirmed, isLate, amount, rows, footer } = receipt;
+  const { confirmed, rejected, isLate, amount, rows, footer } = receipt;
   const download = `/receipt/${encodeURIComponent(reference)}?sig=${encodeURIComponent(sig!)}&download=1`;
 
   return (
@@ -54,7 +54,7 @@ export default async function ReceiptView({ params, searchParams }: PageProps<"/
           </span>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
-          <h1 className="text-base font-bold sm:text-lg">{t(confirmed ? "Payment successful" : "Payment submitted")}</h1>
+          <h1 className="text-base font-bold sm:text-lg">{t(confirmed ? "Payment successful" : rejected ? "Payment not accepted" : "Payment submitted")}</h1>
           <span
             className={cn(
               "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold",
@@ -62,7 +62,7 @@ export default async function ReceiptView({ params, searchParams }: PageProps<"/
             )}
           >
             <span className={cn("size-1.5 rounded-full", confirmed ? "bg-emerald-500" : "bg-amber-500")} aria-hidden />
-            {t(confirmed ? (isLate ? "Paid late" : "Paid") : "Waiting for the office")}
+            {t(confirmed ? (isLate ? "Paid late" : "Paid") : rejected ? "Rejected" : "Waiting for the office")}
           </span>
         </div>
       </div>

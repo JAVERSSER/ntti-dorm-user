@@ -26,6 +26,8 @@ export type ReceiptData = {
   reference: string;
   /** Approved (PayWay payments are approved on the spot). */
   confirmed: boolean;
+  /** Not accepted by the office (e.g. the extra one when paid twice). */
+  rejected: boolean;
   isLate: boolean;
   amount: string | null;
   /** [label, value] rows, labels in English (translate on the page). */
@@ -69,7 +71,10 @@ export async function loadReceipt(reference: string): Promise<ReceiptData | null
     ...(typeof data.receipt_no === "string" && data.receipt_no ? [["Receipt no.", data.receipt_no] as [string, string]] : []),
     ["Reference", data.reference as string],
   ];
-  const footer = !confirmed
+  const rejected = data.status === "rejected";
+  const footer = rejected
+    ? "Please contact the dormitory office about this payment."
+    : !confirmed
     ? "The dormitory office will check your payment."
     : manual
       ? manual === "cash"
@@ -79,5 +84,5 @@ export async function loadReceipt(reference: string): Promise<ReceiptData | null
         ? "Paid with ABA KHQR · confirmed by ABA PayWay"
         : "Approved by the dormitory office";
 
-  return { reference: data.reference as string, confirmed, isLate, amount, rows, footer };
+  return { reference: data.reference as string, confirmed, rejected, isLate, amount, rows, footer };
 }

@@ -41,7 +41,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ refe
     return new Response("Server error", { status: 500 });
   }
   if (!receipt) return new Response("Not found", { status: 404 });
-  const { confirmed, isLate, amount, rows, footer } = receipt;
+  const { confirmed, rejected, isLate, amount, rows, footer } = receipt;
 
   const tone = confirmed
     ? { solid: "#10b981", soft: "#d1fae5", tint: "#ecfdf5", text: "#065f46" }
@@ -57,8 +57,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ refe
     loadLogo(),
     Promise.all(rows.map(([label, value]) => imageText(valueText(label, value), { size: 32, color: SLATE_900 }))),
     Promise.all(rows.map(([label]) => imageText(t(label), { size: 32, color: SLATE_500, align: "start" }))),
-    imageText(t(confirmed ? "Payment successful" : "Payment submitted"), { size: 50, weight: 700, color: SLATE_900, align: "center" }),
-    imageText(t(confirmed ? (isLate ? "Paid late" : "Paid") : "Waiting for the office"), { size: 26, weight: 700, color: tone.text, align: "center" }),
+    imageText(t(confirmed ? "Payment successful" : rejected ? "Payment not accepted" : "Payment submitted"), { size: 50, weight: 700, color: SLATE_900, align: "center" }),
+    imageText(t(confirmed ? (isLate ? "Paid late" : "Paid") : rejected ? "Rejected" : "Waiting for the office"), { size: 26, weight: 700, color: tone.text, align: "center" }),
     imageText(t("Dormitory fee"), { size: 30, color: SLATE_500, align: "center" }),
     imageText(t(footer), { size: 24, color: "#94a3b8", align: "center" }),
   ]);

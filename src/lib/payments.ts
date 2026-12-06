@@ -276,9 +276,11 @@ export async function syncPendingPayments(only?: StudentMonth, opts: { budgetMs?
 export type OpenQr = { tranId: string; deeplink: string | null; expiresAt: string };
 
 /**
- * A QR this student already made for this month that can still be paid (2+ minutes
- * left), for the same details and amount. Shown again instead of making a new one,
- * so pressing the button many times never fills the database or uses up PayWay.
+ * The first QR this student made for this month that has not expired yet. It is always
+ * shown again instead of making a new one, so a student never has two QRs that can both
+ * be paid (and pressing the button many times never fills the database or uses up PayWay).
+ * A changed grade or school is saved on that QR, so the payment is recorded with the new one.
+ * Only a changed monthly fee makes a new QR: the old one asks for the wrong amount.
  */
 export async function findOpenQr(q: StudentMonth & { grade: string; institution: string; amount: number }): Promise<OpenQr | null> {
   const { data, error } = await db()
@@ -287,13 +289,17 @@ export async function findOpenQr(q: StudentMonth & { grade: string; institution:
     .eq("status", "pending")
     .eq("for_month", q.forMonth)
     .ilike("room", ilikeExact(q.room))
-    .gt("expires_at", new Date(Date.now() + 2 * 60_000).toISOString())
-    .order("expires_at", { ascending: false })
-    .limit(50);
+    .gt("expires_at", new Date().toISOString())
+    .order("created_at", { ascending: true })
+    .limit(200);
   if (error) throw error;
   const key = nameKey(q.studentName);
-  const hit = data.find(
-    (r) => nameKey(r.student_name as string) === key && r.grade === q.grade && r.institution === q.institution && Math.abs(Number(r.amount) - q.amount) < 0.001,
-  );
-  return hit ? { tranId: hit.tran_id as string, deeplink: (hit.deeplink as string | null) ?? null, expiresAt: hit.expires_at as string } : null;
+  const hit = data.find((r) => nameKey(r.student_name as string) === key && Math.abs(Number(r.amount) - q.amount) < 0.001);
+  if (!hit) return null;
+
+  if (hit.grade !== q.grade || hit.institution !== q.institution) {
+    const saved = await db().from("payway_transactions").update({ grade: q.grade, institution: q.institution }).eq("tran_id", hit.tran_id).eq("status", "pending");
+    if (saved.error) throw saved.error;
+  }
+  return { tranId: hit.tran_id as string, deeplink: (hit.deeplink as string | null) ?? null, expiresAt: hit.expires_at as string };
 }
